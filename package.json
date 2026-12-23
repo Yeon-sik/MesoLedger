@@ -4,6 +4,7 @@
   "type": "module",
   "version": "1.0.0",
   "scripts": {
+    "nexon": "node scripts/nexon.mjs",
     "dev": "astro dev",
     "build": "astro build && node scripts/verify.mjs",
     "preview": "astro preview",

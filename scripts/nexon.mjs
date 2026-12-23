@@ -1,0 +1,176 @@
+import { createServer } from 'node:http'
+import { existsSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
+import { z } from 'zod'
+
+const origins = new Set(['https://yeon-sik.github.io', 'http://localhost:4321', 'http://127.0.0.1:4321'])
+const input = z.strictObject({
+  name: z.string().trim().min(1).max(40),
+  dates: z.array(z.iso.date()).max(7),
+})
+const identity = z.object({ ocid: z.string().min(1) })
+const profile = z.object({
+  character_name: z.string(),
+  world_name: z.string(),
+  character_class: z.string(),
+  character_level: z.number(),
+})
+const equipment = z.object({
+  item_equipment: z
+    .array(
+      z.object({
+        item_equipment_slot: z.string().min(1),
+        item_name: z.string().min(1),
+        starforce: z.string().nullish(),
+        scroll_upgrade: z.string().nullish(),
+        potential_option_grade: z.string().nullish(),
+        additional_potential_option_grade: z.string().nullish(),
+        potential_option_1: z.string().nullish(),
+        potential_option_2: z.string().nullish(),
+        potential_option_3: z.string().nullish(),
+        additional_potential_option_1: z.string().nullish(),
+        additional_potential_option_2: z.string().nullish(),
+        additional_potential_option_3: z.string().nullish(),
+        item_total_option: z.record(z.string(), z.union([z.string(), z.number()])).nullish(),
+        item_add_option: z.record(z.string(), z.union([z.string(), z.number()])).nullish(),
+        soul_name: z.string().nullish(),
+        soul_option: z.string().nullish(),
+      }),
+    )
+    .max(100),
+})
+class ApiError extends Error {}
+export async function lookup(body, key, request = fetch, signal) {
+  const { name, dates } = input.parse(body)
+  const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10)
+  if (new Set(dates).size !== dates.length || dates.some((d) => d >= today))
+    throw new ApiError('한국 시간 기준 어제 이전의 날짜를 선택하세요.')
+  if (!key) throw new ApiError('연결 프로그램에 NEXON_API_KEY가 설정되지 않았습니다.')
+  async function get(path, params, schema) {
+    const url = new URL('https://open.api.nexon.com/maplestory/v1/' + path)
+    url.search = new URLSearchParams(params)
+    const timeout = AbortSignal.timeout(8000)
+    const r = await request(url, {
+      headers: { 'x-nxopen-api-key': key },
+      redirect: 'error',
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    })
+    const json = await r.json()
+    if (!r.ok) {
+      const code = json?.error?.name
+      if (r.status === 429 || code === 'OPENAPI00007')
+        throw new ApiError('조회 한도를 초과했습니다. 잠시 후 다시 시도하세요.')
+      if ([401, 403].includes(r.status) || ['OPENAPI00002', 'OPENAPI00003', 'OPENAPI00011'].includes(code))
+        throw new ApiError('넥슨 키와 허용 IP, 이용 권한을 확인하세요.')
+      if (params.date && r.status === 400 && ['OPENAPI00004', 'OPENAPI00009'].includes(code)) return null
+      throw new ApiError('넥슨 조회 실패. 닉네임, 공개 여부와 키 설정을 확인하세요.')
+    }
+    return schema.parse(json)
+  }
+  const { ocid } = await get('id', { character_name: name }, identity)
+  const basic = await get('character/basic', { ocid }, profile)
+  const frames = []
+  for (const day of ['', ...dates.sort().reverse()]) {
+    const response = await get('character/item-equipment', day ? { ocid, date: day } : { ocid }, equipment)
+    frames.push({
+      day,
+      items:
+        response?.item_equipment.map((item) => {
+          const stats = (o) =>
+            Object.entries(o ?? {})
+              .filter(([, v]) => v !== '0')
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([k, v]) => k + ' ' + v)
+              .join(' · ')
+          const potential = (prefix) =>
+            ['grade', '1', '2', '3']
+              .map((k) => item[prefix + k])
+              .filter(Boolean)
+              .join(' / ')
+          return {
+            slot: item.item_equipment_slot,
+            name: item.item_name,
+            fields: {
+              스타포스: item.starforce ?? '',
+              '주문서 강화': item.scroll_upgrade ?? '',
+              잠재능력: potential('potential_option_'),
+              에디셔널: potential('additional_potential_option_'),
+              '추가 옵션': stats(item.item_add_option),
+              '전체 옵션': stats(item.item_total_option),
+              소울: [item.soul_name, item.soul_option].filter(Boolean).join(' '),
+            },
+          }
+        }) ?? null,
+    })
+  }
+  return {
+    profile: {
+      name: basic.character_name,
+      world: basic.world_name,
+      job: basic.character_class,
+      level: basic.character_level,
+    },
+    frames,
+  }
+}
+export function createRelay(key, request = fetch) {
+  let busy = false
+  return createServer(async (req, res) => {
+    const origin = req.headers.origin
+    if (req.headers.host !== '127.0.0.1:4397' || !origins.has(origin) || req.url !== '/equipment') {
+      res.writeHead(403).end()
+      return
+    }
+    res.setHeader('Access-Control-Allow-Origin', origin)
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+    res.setHeader('Access-Control-Allow-Methods', 'POST')
+    res.setHeader('Access-Control-Allow-Private-Network', 'true')
+    res.setHeader('Cache-Control', 'no-store')
+    res.setHeader('Content-Type', 'application/json; charset=utf-8')
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204).end()
+      return
+    }
+    if (req.method !== 'POST' || req.headers['content-type'] !== 'application/json') {
+      res.writeHead(400).end()
+      return
+    }
+    if (busy) {
+      res.writeHead(429).end(JSON.stringify({ error: '이미 조회 중입니다.' }))
+      return
+    }
+    busy = true
+    const stop = new AbortController()
+    res.on('close', () => stop.abort())
+    try {
+      let body = ''
+      req.setEncoding('utf8')
+      for await (const chunk of req) {
+        body += chunk
+        if (body.length > 1024) throw Error()
+      }
+      res.end(JSON.stringify(await lookup(JSON.parse(body), key, request, stop.signal)))
+    } catch (e) {
+      res
+        .writeHead(400)
+        .end(
+          JSON.stringify({
+            error: e instanceof ApiError ? e.message : '조회 실패. 연결 상태와 API 응답 형식을 확인하세요.',
+          }),
+        )
+    } finally {
+      busy = false
+    }
+  })
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (existsSync('.env.local')) process.loadEnvFile('.env.local')
+  const key = process.env.NEXON_API_KEY?.trim()
+  if (!key) {
+    console.error('.env.local에 NEXON_API_KEY를 설정하세요.')
+    process.exitCode = 1
+  } else
+    createRelay(key).listen(4397, '127.0.0.1', () =>
+      console.log('넥슨 연결 준비 완료 · 캐릭터 관리에서 검색하세요. 종료는 Ctrl+C'),
+    )
+}

@@ -1,3 +1,4 @@
+import { NexonEquipment } from './NexonEquipment'
 import { useMemo, useState } from 'react'
 import { Archive, ArchiveRestore, Pencil, Plus, UserRound, Trash2 } from 'lucide-react'
 import type { PageProps } from '../../components/shared'
@@ -195,6 +196,7 @@ function Detail({ character, ...props }: PageProps & { character: Character }) {
 type Editor = { kind: 'account'; edit?: GameAccount } | { kind: 'character'; edit?: Character }
 
 export function Characters(props: PageProps) {
+  const [nickname, lookup] = useState<string | null>(null)
   const { data, save } = props
   const [editor, setEditor] = useState<Editor | null>(null)
   const [selected, select] = useState('')
@@ -247,6 +249,14 @@ export function Characters(props: PageProps) {
   }
   return (
     <div className="stack">
+      <section className="panel between">
+        <div>
+          <h2>장착 장비 조회</h2>
+          <p className="muted">넥슨 Open API · 현재 장비와 날짜별 변동 비교 · PC 연결 필요</p>
+        </div>
+        <button onClick={() => lookup('')}>넥슨 캐릭터 검색</button>
+      </section>
+      {nickname !== null && <NexonEquipment initial={nickname} close={() => lookup(null)} />}
       <section className="panel stack">
         <div className="between">
           <h2>
@@ -356,6 +366,7 @@ export function Characters(props: PageProps) {
                       </div>
                     </div>
                     <div className="actions">
+                      <button onClick={() => lookup(c.name)}>장비 정보</button>
                       <button
                         aria-expanded={selected === c.id}
                         onClick={() => select(selected === c.id ? '' : c.id)}
