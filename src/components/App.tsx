@@ -1,0 +1,343 @@
+import { useState, useEffect, useRef, useCallback } from 'react'
+import {
+  LayoutDashboard,
+  ArrowLeftRight,
+  UsersRound,
+  Swords,
+  Timer,
+  ChartNoAxesCombined,
+  Calculator,
+  Settings2,
+  Menu,
+  X,
+  Plus,
+  Sun,
+  Moon,
+  BookOpen,
+  HardDrive,
+  ChevronRight,
+  Check,
+  DatabaseBackup,
+} from 'lucide-react'
+import { load, save as commit, subscribe, type Snapshot } from '../database'
+import { type Data } from '../domain/model'
+import { sampleData } from '../domain/demo'
+import { appPages, appUrl, href, type Page } from '../site'
+import { ErrorContext, type PageProps } from './shared'
+import { Characters, Transactions, Items, QuickTransaction } from '../features/entries'
+import { Dashboard, Analytics, Scenarios, Time } from '../features/insights'
+import { Settings } from './Settings'
+
+const views = {
+  '': Dashboard,
+  transactions: Transactions,
+  characters: Characters,
+  items: Items,
+  time: Time,
+  analytics: Analytics,
+  scenarios: Scenarios,
+  settings: Settings,
+}
+const icons = {
+  '': LayoutDashboard,
+  transactions: ArrowLeftRight,
+  characters: UsersRound,
+  items: Swords,
+  time: Timer,
+  analytics: ChartNoAxesCombined,
+  scenarios: Calculator,
+  settings: Settings2,
+}
+const pages = Object.keys(views) as Page[]
+const messageOf = (err: unknown) => (err instanceof Error ? err.message : '저장소를 사용할 수 없습니다.')
+export default function App({ initial }: { initial: Page }) {
+  const [page, setPage] = useState(initial)
+  const [menu, toggle] = useState(false)
+  const [quick, open] = useState(false)
+  const [book, setBook] = useState<Snapshot>()
+  const [error, fail] = useState('')
+  const [toast, notify] = useState('')
+  const [conflict, setConflict] = useState(false)
+  const pending = useRef(false)
+  const isDemo = new URLSearchParams(location.search).get('demo') === '1'
+  const mode = isDemo ? '데모 장부' : '내 장부'
+  const active = useRef(-1)
+  const opener = useRef<HTMLButtonElement>(null)
+  const main = useRef<HTMLElement>(null)
+  useEffect(() => {
+    let alive = true
+    let stop = () => {}
+    async function init() {
+      let first = await load(isDemo)
+      if (!alive) return
+      if (isDemo && !first.data.characters.length) {
+        try {
+          first = await commit(sampleData(), first.revision, true)
+        } catch (e) {
+          first = await load(true)
+          if (!first.data.characters.length) throw e
+        }
+      }
+      if (!alive) return
+      active.current = first.revision
+      setBook(first)
+      stop = subscribe(
+        (next) => {
+          if (!alive || next.revision === active.current || pending.current) return
+          // Preserve a filled form. Refuse stale writes until explicitly refreshed.
+          if (document.querySelector('dialog[open]') || document.querySelector('form:focus-within')) {
+            setConflict(true)
+            fail('다른 탭에서 변경했습니다. 입력을 복사한 뒤 새로고침하세요.')
+            return
+          }
+          active.current = next.revision
+          setBook(next)
+          notify('다른 탭의 변경을 반영했습니다.')
+        },
+        (e) => fail(e.message),
+        isDemo,
+      )
+    }
+    init().catch((e) => fail(messageOf(e)))
+    return () => {
+      alive = false
+      stop()
+    }
+  }, [isDemo])
+  useEffect(() => {
+    const theme = book?.data.settings.theme
+    if (!theme) return
+    document.documentElement.dataset.theme = theme
+    if (!isDemo)
+      try {
+        localStorage.setItem('meso-theme', theme)
+      } catch {
+        /* IndexedDB is authoritative. */
+      }
+  }, [book, isDemo])
+  useEffect(() => {
+    const pop = () => {
+      setPage(pages.find((p) => appUrl(p) === location.pathname) ?? '')
+      open(false)
+      toggle(false)
+    }
+    const key = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && menu) {
+        toggle(false)
+        opener.current?.focus()
+      }
+      if (
+        !menu &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        event.key.toLowerCase() === 'n' &&
+        !document.querySelector('dialog[open]') &&
+        !(event.target as HTMLElement)?.closest('input,textarea,select,[contenteditable]')
+      ) {
+        event.preventDefault()
+        open(true)
+      }
+    }
+    window.addEventListener('popstate', pop)
+    window.addEventListener('keydown', key)
+    return () => {
+      window.removeEventListener('popstate', pop)
+      window.removeEventListener('keydown', key)
+    }
+  }, [menu])
+  useEffect(() => {
+    document.title = appPages[page] + ' · 메소장부'
+    window.scrollTo(0, 0)
+    main.current?.focus({ preventScroll: true })
+  }, [page])
+  useEffect(() => {
+    if (toast) {
+      const t = setTimeout(() => notify(''), 3000)
+      return () => clearTimeout(t)
+    }
+  }, [toast])
+  const go = useCallback(
+    (target: string) => {
+      const p = target === 'dashboard' ? '' : (target as Page)
+      if (!pages.includes(p)) return
+      toggle(false)
+      open(false)
+      if (!conflict) fail('')
+      if (p !== page) history.pushState({}, '', appUrl(p, isDemo))
+      setPage(p)
+    },
+    [isDemo, page, conflict],
+  )
+  if (!book)
+    return (
+      <div className="loading">
+        {error ? (
+          <div role="alert" className="stack">
+            <p>{error}</p>
+            <button onClick={() => location.reload()}>다시 시도</button>
+            <a href={href('guide/backup/')}>저장소 도움말</a>
+          </div>
+        ) : (
+          '장부를 불러오는 중…'
+        )}
+      </div>
+    )
+  const { data, revision } = book
+  const save = async (next: Data, message = '저장 완료') => {
+    if (pending.current || conflict) return false
+    pending.current = true
+    try {
+      const updated = await commit(next, revision, isDemo)
+      active.current = updated.revision
+      setBook(updated)
+      notify(message)
+      fail('')
+      return true
+    } catch (err) {
+      fail(messageOf(err))
+      return false
+    } finally {
+      pending.current = false
+    }
+  }
+  const props: PageProps = {
+    data,
+    save,
+    go,
+    quick: () => {
+      if (!conflict) fail('')
+      open(true)
+    },
+  }
+  const View = views[page]
+  const light = data.settings.theme === 'light'
+  return (
+    <ErrorContext.Provider value={error}>
+      <div className="app-shell">
+        {menu && <button className="scrim" aria-label="메뉴 닫기" onClick={() => toggle(false)} />}
+        <aside className={menu ? 'side show' : 'side'} id="navigation">
+          <div className="between">
+            <a className="brand" href={href()}>
+              <img width="32" height="32" alt="" src={href('favicon.svg')} />
+              메소장부
+            </a>
+            <button className="mobile icon" onClick={() => toggle(false)} aria-label="닫기">
+              <X />
+            </button>
+          </div>
+          <nav aria-label="주 메뉴">
+            {pages.map((p) => {
+              const Icon = icons[p]
+              return (
+                <a
+                  key={p}
+                  href={appUrl(p, isDemo)}
+                  onClick={(e) => {
+                    if (!e.ctrlKey && !e.metaKey && !e.shiftKey) {
+                      e.preventDefault()
+                      go(p)
+                    }
+                  }}
+                  aria-current={page === p ? 'page' : undefined}
+                >
+                  <Icon size={19} />
+                  {appPages[p]}
+                </a>
+              )
+            })}
+          </nav>
+          <div className="side-bottom">
+            <a href={href('guide/')}>
+              <BookOpen size={18} />
+              이용 가이드
+            </a>
+            <button onClick={() => go('settings')}>
+              <HardDrive size={18} />
+              {mode} · 이 기기에 저장
+            </button>
+          </div>
+        </aside>
+        <main className="workspace" ref={main} tabIndex={-1} id="main" inert={menu}>
+          <div className="topbar between">
+            <div className="row">
+              <button
+                className="mobile icon"
+                aria-controls="navigation"
+                aria-label="메뉴 열기"
+                aria-expanded={menu}
+                ref={opener}
+                onClick={() => toggle(true)}
+              >
+                <Menu />
+              </button>
+              <h1>{appPages[page]}</h1>
+            </div>
+            <div className="row">
+              <button
+                className="icon"
+                aria-label={light ? '다크 테마' : '라이트 테마'}
+                onClick={() =>
+                  save({ ...data, settings: { ...data.settings, theme: light ? 'dark' : 'light' } })
+                }
+              >
+                {light ? <Moon size={19} /> : <Sun size={19} />}
+              </button>
+              <button className="primary" onClick={props.quick} title="빠른 거래 추가 (N)">
+                <Plus size={18} />
+                거래 추가<kbd>N</kbd>
+              </button>
+            </div>
+          </div>
+          {isDemo && (
+            <div className="notice between">
+              <strong>데모 모드 · 예시 데이터</strong>
+              <a href={appUrl('')}>내 장부로 돌아가기 →</a>
+            </div>
+          )}
+          {error && (
+            <div role="alert" className="error between">
+              {error}
+              <button onClick={() => (conflict ? location.reload() : fail(''))}>
+                {conflict ? '새로고침' : '닫기'}
+              </button>
+            </div>
+          )}
+          {page === '' && !data.characters.length ? <Welcome {...props} /> : <View key={page} {...props} />}
+          {quick && <QuickTransaction {...props} close={() => open(false)} />}
+          {toast && (
+            <div className="toast" role="status">
+              <Check size={17} />
+              {toast}
+            </div>
+          )}
+        </main>
+      </div>
+    </ErrorContext.Provider>
+  )
+}
+function Welcome({ data, go }: PageProps) {
+  return (
+    <section className="panel welcome stack">
+      <img src={href('favicon.svg')} width="52" height="52" alt="" />
+      <h2>첫 캐릭터를 등록해 보세요</h2>
+      <p>
+        계정 별칭과 캐릭터를 만든 뒤, 지금 가진 메소를 ‘시작 잔액’으로 입력하세요. 이후 수익과 장비 원가를
+        구분해서 보여드려요.
+      </p>
+      <div className="actions">
+        <button className="primary" onClick={() => go('characters')}>
+          {data.accounts.length ? '캐릭터 등록하기' : '계정과 캐릭터 등록'}
+          <ChevronRight size={17} />
+        </button>
+        <a className="btn" href={appUrl('', true)}>
+          데모 둘러보기
+        </a>
+      </div>
+      <p className="muted">
+        <DatabaseBackup size={18} className="inline" /> 이 브라우저에만 저장됩니다. 사이트 데이터 삭제 전에{' '}
+        <a href={href('guide/backup/')}>JSON 백업</a>을 받아 두세요.
+      </p>
+    </section>
+  )
+}

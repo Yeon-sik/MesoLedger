@@ -1,0 +1,207 @@
+.entry-emblem {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  color: var(--purple);
+  background: color-mix(in srgb, var(--purple) 12%, transparent);
+  border-radius: 12px;
+}
+.entry-chip {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.entry-chip button {
+  background: transparent;
+  border: none;
+  overflow-wrap: anywhere;
+}
+.entry-chip button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--gold) 10%, transparent);
+  color: var(--gold);
+}
+.entry-chip button:not(:first-child),
+.entry-tools button {
+  padding-inline: 9px;
+}
+.entry-tools.actions {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 5px;
+}
+.entry-detail {
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.entry-filters,
+.entry-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.entry-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-block: 1px solid var(--line);
+  padding: 1rem 0;
+  margin: 0;
+}
+.entry-stats dt {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.entry-stats dd {
+  font-size: 1.12rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  margin: 0.35rem 0 0;
+  overflow-wrap: anywhere;
+}
+.entry-hint {
+  align-self: center;
+  line-height: 1.55;
+}
+.entry-inset {
+  margin-top: 0.75rem;
+}
+.entry-pager {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.entry-table small,
+.entry-timeline small {
+  display: block;
+  color: var(--muted);
+}
+.entry-table .entry-description {
+  max-width: 28ch;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.entry-timeline {
+  border-top: 1px solid var(--line);
+  padding-left: 1rem;
+  margin: 0;
+}
+.entry-timeline li {
+  position: relative;
+  padding: 0.85rem 0 0.85rem 1.25rem;
+  border-left: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.entry-timeline li::before {
+  content: '';
+  position: absolute;
+  top: 1.3rem;
+  left: -0.28rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--purple);
+  box-shadow: 0 0 0 4px var(--surface);
+}
+.entry-timeline h3 {
+  font-size: 0.95rem;
+}
+input.entry-search {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+select.entry-select {
+  width: auto;
+  max-width: 100%;
+}
+.entry-actions.actions {
+  justify-content: flex-start;
+}
+@media (max-width: 1050px) {
+  .entry-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .entry-table,
+  .entry-table tbody {
+    display: block;
+    white-space: normal;
+  }
+  .entry-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .entry-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 0.6rem;
+    border-block-start: 1px solid var(--line);
+    padding: 0.9rem 0;
+  }
+  .entry-table td {
+    border: 0;
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+  .entry-table td:first-child {
+    grid-column: 1 / -1;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+  .entry-table td:nth-child(3),
+  .entry-table td:nth-child(5) {
+    grid-column: 1 / -1;
+  }
+  .entry-table td.num {
+    grid-area: 2 / 2;
+    font-weight: 650;
+  }
+  .entry-table .entry-description {
+    max-width: none;
+  }
+  .entry-table .entry-tools {
+    justify-content: end;
+  }
+  .entry-tools button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .entry-stats {
+    grid-template-columns: 1fr;
+    gap: 0.6rem;
+  }
+  .entry-stats > div {
+    display: grid;
+    grid-template-columns: minmax(5.5rem, 1fr) minmax(0, 2fr);
+    gap: 0.5rem;
+    align-items: baseline;
+  }
+  .entry-stats dd {
+    margin: 0;
+    text-align: right;
+    font-size: 1rem;
+  }
+  .entry-filters {
+    gap: 9px;
+  }
+  .entry-filters input,
+  .entry-filters select {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+  }
+  .entry-timeline {
+    padding-left: 0.4rem;
+  }
+  .entry-timeline li {
+    padding-left: 0.9rem;
+  }
+}
