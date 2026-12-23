@@ -1,0 +1,86 @@
+---
+import { articles, guides } from '../content'
+import { href, appUrl } from '../site'
+import Layout from '../layouts/Layout.astro'
+export function getStaticPaths() {
+  return Object.keys(articles).map((article) => ({ params: { article } }))
+}
+const slug = Astro.params.article!
+const { title, description, sections } = articles[slug]
+---
+
+<Layout title={title} description={description}>
+  <main class="article" id="main">
+    <a href={slug.startsWith('guide/') ? href('guide/') : href()}>
+      ← {slug.startsWith('guide/') ? '이용 가이드' : '홈'}
+    </a>
+    <h1>{title}</h1>
+    <p class="intro">{description}</p>
+    {sections.map(([heading, body]) => (
+      <section>
+        <h2>{heading}</h2>
+        <p>{body}</p>
+      </section>
+    ))}
+    {slug === 'contact' && (
+      <a class="btn mt-7" rel="noreferrer" href="https://github.com/Yeon-sik/MesoLedger/issues">
+        GitHub 공개 이슈 열기 ↗
+      </a>
+    )}
+    {slug === 'guide' && (
+      <nav>
+        {Object.entries(guides).map(([path, guide]) => (
+          <a href={href(path + '/')}>{guide.title} →</a>
+        ))}
+      </nav>
+    )}
+    <div class="actions mt-12">
+      <a class="btn primary" href={appUrl(slug === 'guide/backup' ? 'settings' : '')}>
+        {slug === 'guide/backup' ? '데이터 관리 열기' : '내 장부 시작하기'}
+      </a>
+      <a class="btn" href={slug === 'guide' ? href('faq/') : href('guide/')}>
+        {slug === 'guide' ? '자주 묻는 질문' : '가이드 목록'}
+      </a>
+    </div>
+  </main>
+</Layout>
+<style>
+  .article {
+    max-width: 750px;
+    margin: auto;
+    padding: clamp(42px, 7vw, 86px) 22px 100px;
+  }
+  h1 {
+    font-size: clamp(2rem, 5vw, 2.85rem);
+    margin: 28px 0 12px;
+  }
+  .intro {
+    font-size: 1.15rem;
+    color: var(--muted);
+    margin-bottom: 42px;
+    padding-bottom: 35px;
+    border-bottom: 1px solid var(--line);
+  }
+  section + section {
+    margin-top: 38px;
+  }
+  h2 {
+    font-size: 1.35rem;
+    margin-bottom: 12px;
+  }
+  section p {
+    line-height: 1.88;
+    color: color-mix(in srgb, var(--text), var(--muted) 32%);
+    font-size: 1.07rem;
+  }
+  nav {
+    display: grid;
+    margin-top: 34px;
+  }
+  nav a {
+    padding: 17px 0;
+    border-bottom: 1px solid var(--line);
+    font-weight: 640;
+    font-size: 1.09rem;
+  }
+</style>

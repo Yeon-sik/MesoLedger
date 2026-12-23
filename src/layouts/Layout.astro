@@ -1,0 +1,203 @@
+---
+import '../styles/global.css'
+import { href, appUrl } from '../site'
+import { ArrowRight, Menu, X } from 'lucide-react'
+interface Props {
+  title: string
+  description: string
+  personal?: boolean
+}
+const { title, description, personal = false } = Astro.props
+const canonical = new URL(Astro.url.pathname, Astro.site)
+const pageTitle = title + ' | 메소장부'
+---
+
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#10111e" />
+    <meta name="description" content={description} />
+    {personal && <meta name="robots" content="noindex,nofollow" />}
+    <title>{pageTitle}</title>
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href={href('favicon.svg')} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:site_name" content="메소장부" />
+    <script is:inline>
+      try {
+        if (localStorage.getItem('meso-theme') === 'light') document.documentElement.dataset.theme = 'light'
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">
+      본문으로 건너뛰기
+    </a>
+    {!personal && (
+      <header class="public-head">
+        <div class="public-width between">
+          <a class="brand" href={href()}>
+            <img src={href('favicon.svg')} alt="" width="32" height="32" />
+            메소장부
+          </a>
+          <nav id="public-links">
+            <a href={href('about/')}>서비스 소개</a>
+            <a href={href('guide/')}>이용 가이드</a>
+            <a href={href('faq/')}>자주 묻는 질문</a>
+          </nav>
+          <div class="row">
+            <a class="btn primary" href={appUrl('')}>
+              장부 열기 <ArrowRight size={16} />
+            </a>
+            <button
+              class="icon menu-toggle"
+              aria-label="메뉴 열기"
+              aria-expanded="false"
+              aria-controls="public-links"
+            >
+              <Menu />
+              <X />
+            </button>
+          </div>
+        </div>
+      </header>
+    )}
+    <slot />
+    {!personal && (
+      <footer class="public-foot">
+        <div class="public-width">
+          <div class="between">
+            <a class="brand" href={href()}>
+              <img alt="" width="28" height="28" src={href('favicon.svg')} />
+              메소장부
+            </a>
+            <nav class="row">
+              <a href={href('about/')}>소개</a>
+              <a href={href('guide/')}>가이드</a>
+              <a href={href('faq/')}>FAQ</a>
+              <a href={href('privacy/')}>개인정보 안내</a>
+              <a href={href('terms/')}>이용 조건</a>
+              <a href={href('contact/')}>문의</a>
+            </nav>
+          </div>
+          <p>메소장부는 넥슨과 제휴하거나 넥슨이 운영하는 공식 서비스가 아닙니다.</p>
+        </div>
+      </footer>
+    )}
+    <script>
+      const button = document.querySelector('.menu-toggle')
+      button?.addEventListener('click', () => {
+        const open = button.getAttribute('aria-expanded') === 'false'
+        button.setAttribute('aria-expanded', String(open))
+        button.setAttribute('aria-label', open ? '메뉴 닫기' : '메뉴 열기')
+        document.querySelector('#public-links')?.classList.toggle('open', open)
+      })
+    </script>
+  </body>
+</html>
+<style is:global>
+  .public-width {
+    width: min(1152px, 88%);
+    margin-inline: auto;
+  }
+  .public-head {
+    background: var(--bg);
+    border-bottom: 1px solid color-mix(in srgb, var(--line), transparent 42%);
+    position: relative;
+    z-index: 2;
+  }
+  .public-head > .between {
+    min-height: 78px;
+  }
+  .public-head nav {
+    display: flex;
+    gap: 42px;
+    font-size: 1rem;
+    font-weight: 590;
+  }
+  .public-head nav a,
+  .public-foot nav a {
+    color: var(--muted);
+  }
+  .public-head nav a:hover,
+  .public-foot nav a:hover {
+    color: var(--text);
+  }
+  .public-head .primary {
+    padding-inline: 20px;
+  }
+  .public-foot {
+    border-top: 1px solid var(--line);
+    padding: 42px 0 48px;
+    font-size: 0.94rem;
+    color: var(--muted);
+  }
+  .public-foot nav {
+    gap: 24px;
+  }
+  .public-foot p {
+    margin-top: 26px;
+    font-size: 0.88rem;
+  }
+  .menu-toggle,
+  .menu-toggle[aria-expanded='false'] svg:last-child,
+  .menu-toggle[aria-expanded='true'] svg:first-child {
+    display: none;
+  }
+  @media (max-width: 800px) {
+    .public-width {
+      width: 90%;
+    }
+    .public-head > .between {
+      min-height: 66px;
+    }
+    .public-head .brand {
+      font-size: 1.23rem;
+      gap: 6px;
+    }
+    .public-head .brand img {
+      width: 27px;
+      height: 27px;
+    }
+    .public-head .primary {
+      min-height: 38px;
+      padding: 0.45rem 0.8rem;
+      font-size: 0.86rem;
+    }
+    .public-head nav {
+      display: none;
+      position: absolute;
+      left: 0;
+      top: 100%;
+      width: 100%;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      padding: 24px 5%;
+      gap: 18px;
+      flex-direction: column;
+    }
+    .public-head nav.open,
+    .menu-toggle {
+      display: flex;
+    }
+    .menu-toggle {
+      border: 0;
+      margin-right: -6px;
+    }
+    .public-head .row {
+      gap: 4px;
+    }
+    .public-foot .between {
+      gap: 22px;
+    }
+    .public-foot nav {
+      gap: 0.72rem 1rem;
+    }
+  }
+</style>

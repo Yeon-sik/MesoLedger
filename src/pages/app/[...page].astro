@@ -1,0 +1,23 @@
+---
+import App from '../../components/App'
+import { appPages, type Page } from '../../site'
+import Layout from '../../layouts/Layout.astro'
+import '../../styles/app.css'
+export function getStaticPaths() {
+  return Object.keys(appPages).map((page) => ({ params: { page: page || undefined } }))
+}
+const page = (Astro.params.page || '') as Page
+---
+
+<Layout
+  title={appPages[page]}
+  description="이 브라우저에 저장하는 메소장부 개인 자산 관리 화면입니다."
+  personal
+>
+  <App client:only="react" initial={page}>
+    <div class="loading" slot="fallback">
+      장부를 준비하는 중…
+    </div>
+  </App>
+  <noscript>장부를 열려면 자바스크립트를 허용해 주세요.</noscript>
+</Layout>
