@@ -1,0 +1,48 @@
+import { readdirSync, readFileSync, existsSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { authorizedPublisher } from '../src/providers/ads.ts'
+import { join, relative } from 'node:path'
+const root = 'dist'
+const publisher = authorizedPublisher(
+  {
+    enabled: process.env.ADS_ENABLED === 'true',
+    publisher: process.env.ADS_PUBLISHER_ID || '',
+    productionOrigin: process.env.ADS_PRODUCTION_ORIGIN || '',
+  },
+  process.env.SITE_URL || '',
+  process.env.BASE_PATH || '/',
+)
+if (publisher)
+  writeFileSync(join(root, 'ads.txt'), 'google.com, ' + publisher + ', DIRECT, f08c47fec0942fa0\n')
+const files = readdirSync(root, { recursive: true }).map((f) => join(root, f))
+for (const file of files.filter((f) => /\.(?:m?js|html|css)$/i.test(f))) {
+  const text = readFileSync(file, 'utf8')
+  if (
+    /-----BEGIN (?:RSA )?PRIVATE KEY|github_pat_[A-Za-z0-9_]{30,}|gh[pousr]_[A-Za-z0-9]{30,}|AKIA[A-Z0-9]{16}|sk-[a-zA-Z0-9_-]{25,}|x-nxopen-api-key/i.test(
+      text,
+    )
+  )
+    throw Error('잠재적 비밀키 발견 ' + file)
+  if (file.endsWith('.html')) {
+    const hashes = [...text.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map(
+      ([, script]) =>
+        "'sha256-" + createHash('sha256').update(script.replace(/\r\n?/g, '\n')).digest('base64') + "'",
+    )
+    const policy =
+      "default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' " +
+      hashes.join(' ')
+    writeFileSync(
+      file,
+      text.replace('<head>', '<head><meta http-equiv="Content-Security-Policy" content="' + policy + '">'),
+    )
+    const base = (process.env.BASE_PATH || '/').replace(/\/?$/, '/')
+    for (const [, url] of text.matchAll(/(?:href|src)="(\/[^"?#]*)/g)) {
+      if (
+        !url.startsWith(base) ||
+        !existsSync(join(root, url.slice(base.length), url.endsWith('/') ? 'index.html' : ''))
+      )
+        throw Error(relative(root, file) + ' 경로 오류 ' + url)
+    }
+  }
+}
+console.log('정적 링크, 파일 및 알려진 비밀키 패턴 검사 통과')
