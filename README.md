@@ -1,0 +1,56 @@
+# 메소장부 · Meso Ledger
+
+메이플스토리 캐릭터의 메소 흐름, 장비 원가, 플레이 시간과 현금 지출을 브라우저에 기록하는 비공식 정적 웹 앱입니다. 넥슨 로그인과 API 키가 필요 없습니다.
+
+## 처음 쓰는 순서
+
+1. 장부 시작하기에서 게임 계정 **별칭**과 캐릭터를 등록합니다. 비밀번호는 적지 마세요.
+2. 거래 추가 또는 `N` 키로 캐릭터의 시작 잔액을 입력합니다. `1억 5000만`, `150,000,000` 등 정수 입력을 지원합니다.
+3. 장비 자산에서 구매 후 강화, 평가, 이전과 판매를 기록합니다. 구매 거래는 자동으로 함께 생깁니다.
+4. 시간·PC방에서 타이머를 사용하거나 지난 활동을 입력합니다. 수익성 분석에서 계정별·캐릭터별 손익을 확인하고 시뮬레이터에서 두 투자안을 비교합니다.
+5. 데이터 관리에서 **JSON 백업**을 받습니다. 장부는 같은 브라우저 프로필과 출처 안에만 있습니다. 별도 데모 장부에 먼저 연습할 수도 있습니다.
+
+## 로컬 실행
+
+Node.js 24 LTS와 npm 권장. Windows PowerShell에서 실행 정책으로 npm 스크립트가 막히면 `npm.cmd`를 사용합니다. 전역 Node 버전이 낮은 개발 환경을 위해 프로젝트의 개발 의존성에도 Node 24가 있습니다.
+
+```sh
+npm ci
+npm run dev
+```
+
+[로컬 홈페이지](http://localhost:4321/)에서 시작합니다. 정적 결과는 `npm run build`로 만든 후 `npm run preview`로 확인합니다. `dist`를 파일 탐색기로 열면 모듈과 브라우저 저장소가 정상 동작하지 않을 수 있습니다.
+
+## 검증
+
+```sh
+npm ci
+npm run lint
+npm run typecheck
+npm run test
+npm run build
+npm run test:e2e
+npm audit
+```
+
+Playwright는 Windows에서 설치된 Chrome을 사용합니다. Linux와 macOS는 먼저 `npx playwright install --with-deps chromium`을 실행합니다. E2E는 기존 브라우저 프로필을 공유하지 않고, `127.0.0.1:4396`에서 빌드 결과를 직접 제공합니다. 포트를 바꾸려면 `TEST_SERVER_PORT`를 설정하세요. 빌드와 E2E의 `BASE_PATH` 값은 같아야 합니다. `npm run format`은 Prettier로 소스·테스트·문서를 정리합니다.
+
+## 기술과 배포
+
+- Astro 정적 HTML, React, TypeScript strict, Tailwind CSS, Pretendard, Lucide, Recharts
+- Dexie와 IndexedDB, Zod, date-fns, 정수 연산용 BigInt
+- Vitest, fake-indexeddb, Playwright, ESLint, Prettier, GitHub Actions
+- GitHub Pages 시험 배포는 Settings → Pages → GitHub Actions를 선택하고 검증된 변경을 main에 반영합니다. 워크플로가 프로젝트 경로를 설정합니다.
+- Cloudflare Pages는 GitHub 저장소 연결 후 `npm run build`, 출력 `dist`, `BASE_PATH=/`, `SITE_URL=https://실제호스트`로 설정합니다. 운영 전 아래 배포 문서를 확인하세요.
+
+## 데이터와 한계
+
+- JSON v2는 계정, 캐릭터, 지갑, 장비, 거래, 시간, 평가, 시나리오와 설정을 담습니다. v1은 가져올 때 이전합니다. 32 MiB까지 지원합니다. 전체 교체 또는 충돌 없는 병합을 선택합니다. CSV는 스프레드시트 열람용입니다.
+- 열린 장부의 입력과 계산은 네트워크 없이 동작합니다. 새로고침이나 첫 방문의 오프라인 실행, 기기 간 자동 동기화, 사용자 인증과 서버 복구 기능은 없습니다.
+- 기록과 내보낸 파일은 암호화되지 않습니다. 공용 PC와 시크릿 모드 사용에 주의하세요. 삭제 전과 기기·주소 이전 전 반드시 백업하세요.
+- 데이터는 출처 단위로 격리됩니다. 같은 `github.io` 호스트 아래 다른 프로젝트와 경로만 다르면 동일 출처입니다. 실사용 운영에는 전용 출처를 권장합니다.
+- 광고 스크립트, 추적 분석, 게임 API와 자동 시세 조회가 비활성입니다. 운영 허가, 심사 또는 도메인 구매를 대신하지 않습니다.
+
+[구조](docs/ARCHITECTURE.md) · [계산 규칙](docs/ACCOUNTING_RULES.md) · [배포와 이전](docs/DEPLOYMENT.md) · [상용화 체크리스트](docs/COMMERCIAL_LAUNCH.md) · [화면 기준](DESIGN.md)
+
+Pretendard는 [SIL Open Font License](public/pretendard-license.txt)에 따라 자체 호스팅합니다.
