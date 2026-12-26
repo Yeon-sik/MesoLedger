@@ -13,15 +13,22 @@ import {
   Trash2,
 } from 'lucide-react'
 import { download, type PageProps } from '../../components/shared'
+import { useBookScope } from '../../components/BookScope'
 import { exportCsv } from '../../database'
 import { txLabels, type Data, type Transaction, type TxType } from '../../domain/model'
-import { Money, CharacterOptions, EmptyCharacters, displayDate } from './controls'
+import { Money, EmptyCharacters, displayDate } from './controls'
 import { Paged } from './Pager'
 import { filterRows, isEquipment, lookup, removeTransaction, type Draft, type Lookup } from './transactions'
 import { QuickTransaction } from './TransactionDialog'
 import { GearIcon, IconSource } from './GearArt'
 
-const canCopy = (tx: Transaction) => !['opening', 'discard', 'sale', 'itemTransfer'].includes(tx.type)
+function canCopy(tx: Transaction, accountId: string, characterId: string) {
+  return (
+    !['opening', 'discard', 'sale', 'itemTransfer'].includes(tx.type) &&
+    (!accountId || tx.accountId === accountId) &&
+    (!characterId || tx.characterId === characterId)
+  )
+}
 
 function TransactionType({ type, slot, name }: { type: TxType; slot?: string; name?: string }) {
   if (slot && (type === 'purchase' || isEquipment(type)))
@@ -56,6 +63,7 @@ export function EntryActions({
   open: (draft: Draft) => void
   names: Lookup
 }) {
+  const { accountId, characterId } = useBookScope()
   const linked = names.linked.has(tx.id)
   function remove() {
     if (tx.type === 'purchase' && data.transactions.some((t) => t.itemId === tx.itemId && t.id !== tx.id)) {
@@ -81,7 +89,7 @@ export function EntryActions({
       <button onClick={() => open({ edit: tx })} title="거래 수정" aria-label="거래 수정">
         <Pencil size={15} />
       </button>
-      {canCopy(tx) && (
+      {canCopy(tx, accountId, characterId) && (
         <button onClick={() => open({ copy: tx })} title="거래 복제" aria-label="거래 복제">
           <Copy size={15} />
         </button>
@@ -188,8 +196,6 @@ export function History({
 
 const initial = {
   search: '',
-  character: '',
-  account: '',
   type: '',
   from: '',
   to: '',
@@ -199,18 +205,22 @@ const initial = {
 
 export function Transactions(props: PageProps) {
   const { data, quick } = props
+  const { accountId, characterId } = useBookScope()
   const [draft, open] = useState<Draft | null>(null)
   const [filters, set] = useState(initial)
   const [expanded, setExpanded] = useState(false)
   const moreId = useId()
   const names = useMemo(() => lookup(data), [data])
-  const rows = useMemo(() => filterRows(data, names, filters), [data, names, filters])
+  const rows = useMemo(
+    () => filterRows(data, names, { ...filters, account: accountId, character: characterId }),
+    [data, names, filters, accountId, characterId],
+  )
   const recent = useMemo(
     () =>
       rows
-        .filter((t) => canCopy(t) && !names.linked.has(t.id))
+        .filter((t) => canCopy(t, accountId, characterId) && !names.linked.has(t.id))
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0],
-    [rows, names],
+    [rows, names, accountId, characterId],
   )
   if (!data.characters.length) return <EmptyCharacters {...props} />
   const badRange = filters.from && filters.to && filters.from > filters.to
@@ -221,7 +231,7 @@ export function Transactions(props: PageProps) {
     to: days ? format(today, 'yyyy-MM-dd') : '',
   }))
   const matching = ranges.find((range) => range.from === filters.from && range.to === filters.to)
-  const extra = [filters.account, filters.currency, !matching].filter(Boolean).length
+  const extra = [filters.currency, !matching].filter(Boolean).length
   return (
     <div className="stack">
       <section className="panel stack">
@@ -250,21 +260,6 @@ export function Transactions(props: PageProps) {
                 onChange={(e) => set({ ...filters, search: e.target.value })}
               />
             </span>
-          </label>
-          <label>
-            캐릭터
-            <select
-              value={filters.character}
-              onChange={(e) => set({ ...filters, character: e.target.value })}
-            >
-              <option value="">전체 캐릭터</option>
-              <CharacterOptions
-                data={data}
-                characters={data.characters.filter(
-                  (c) => !filters.account || c.accountId === filters.account,
-                )}
-              />
-            </select>
           </label>
           <label>
             유형
@@ -299,20 +294,6 @@ export function Transactions(props: PageProps) {
           ))}
         </div>
         <div id={moreId} className="entry-filters tx-extra" hidden={!expanded}>
-          <label>
-            계정
-            <select
-              value={filters.account}
-              onChange={(e) => set({ ...filters, account: e.target.value, character: '' })}
-            >
-              <option value="">전체 계정</option>
-              {data.accounts.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
-          </label>
           <label>
             기준 통화
             <select
@@ -378,7 +359,13 @@ export function Transactions(props: PageProps) {
           </div>
         </div>
         {data.transactions.length ? (
-          <History {...props} rows={rows} names={names} open={open} key={JSON.stringify(filters)} />
+          <History
+            {...props}
+            rows={rows}
+            names={names}
+            open={open}
+            key={JSON.stringify([accountId, characterId, filters])}
+          />
         ) : (
           <div className="empty">
             <p>아직 기록한 거래가 없습니다.</p>

@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState } from 'react'
 import { format, parseISO, subMinutes } from 'date-fns'
 import { Play, Square, Plus, Clock3 } from 'lucide-react'
 import { AmountField, Modal, type PageProps } from '../../components/shared'
+import { useBookScope } from '../../components/BookScope'
 import { Help } from '../../components/Help'
 import { uid, type Data, type PlaySession } from '../../domain/model'
 import { parseAmount, formatAmount } from '../../domain/money'
 import { Chart } from './Chart'
 import { clock, duration, localInput } from './math'
 import { Metric, useSummary } from './Summary'
-import { characterNames, timeCharts } from './reports'
+import { characterNames, charactersIn, timeCharts } from './reports'
 import { initialInfo, sessionData, sessionTime, type SessionInfo } from './sessions'
 
 const displayTime = (date: string) => format(parseISO(date), 'yyyy.MM.dd HH:mm:ss')
@@ -16,11 +17,13 @@ const message = (error: unknown) => (error instanceof Error ? error.message : '�
 
 function Info({
   data,
+  players,
   value,
   onChange,
   original,
 }: {
   data: Data
+  players: Data['characters']
   value: SessionInfo
   onChange: (info: SessionInfo) => void
   original?: string
@@ -37,13 +40,11 @@ function Info({
           onChange={(e) => onChange({ ...value, characterId: e.target.value })}
         >
           <option value="">선택하세요</option>
-          {data.characters
-            .filter((c) => !c.archived || c.id === original)
-            .map((c) => (
-              <option key={c.id} value={c.id}>
-                {names.get(c.id)}
-              </option>
-            ))}
+          {players.map((c) => (
+            <option key={c.id} value={c.id}>
+              {names.get(c.id)}
+            </option>
+          ))}
         </select>
       </label>
       <label>
@@ -71,7 +72,9 @@ function Info({
         {[
           ...new Set([
             ...data.settings.categories,
-            ...data.transactions.filter((t) => t.type === 'boss' && t.category).map((t) => t.category),
+            ...data.transactions
+              .filter((t) => t.characterId === value.characterId && t.type === 'boss' && t.category)
+              .map((t) => t.category),
           ]),
         ].map((k) => (
           <option key={k}>{k}</option>
@@ -90,13 +93,15 @@ function Info({
 }
 
 type TimeProps = Pick<PageProps, 'data' | 'save'>
+type PlayerProps = TimeProps & { players: Data['characters'] }
 
 function SessionEditor({
   data,
+  players,
   save,
   previous,
   close,
-}: { previous?: PlaySession; close: () => void } & TimeProps) {
+}: { previous?: PlaySession; close: () => void } & PlayerProps) {
   const payment = data.transactions.find((t) => t.id === previous?.transactionId)
   const [info, setInfo] = useState<SessionInfo>(
     previous
@@ -106,7 +111,7 @@ function SessionEditor({
           characterId: previous.characterId,
           pcbang: previous.pcbang,
         }
-      : initialInfo(data),
+      : initialInfo(data, players),
   )
   const [start, setStart] = useState(previous ? localInput(parseISO(previous.start)) : '')
   const [stopTime] = useState(() => previous?.end ?? new Date().toISOString())
@@ -155,7 +160,13 @@ function SessionEditor({
           void submit()
         }}
       >
-        <Info data={data} value={info} onChange={setInfo} original={previous?.characterId ?? 'manual'} />
+        <Info
+          data={data}
+          players={players}
+          value={info}
+          onChange={setInfo}
+          original={previous?.characterId ?? 'manual'}
+        />
         {!previous && (
           <div className="ml-title">
             <span className="muted">종료 시각 기준</span>
@@ -236,12 +247,17 @@ function SessionEditor({
 
 function Timer({
   data,
+  players,
   save,
   running,
   edit,
   remove,
-}: { running?: PlaySession; edit: () => void; remove: () => void } & TimeProps) {
-  const [info, setInfo] = useState(() => initialInfo(data))
+}: { running?: PlaySession; edit: () => void; remove: () => void } & PlayerProps) {
+  const [info, setInfo] = useState(() => initialInfo(data, players))
+  const { accountId, characterId, select } = useBookScope()
+  const owner = running && data.characters.find((c) => c.id === running.characterId)
+  const outside =
+    owner && ((characterId && owner.id !== characterId) || (accountId && owner.accountId !== accountId))
   const [active, setActive] = useState('')
   const [time, setTime] = useState(Date.now)
   const [busy, setBusy] = useState(false)
@@ -266,7 +282,13 @@ function Timer({
     return (
       <section className="panel stack">
         <div className="between">
-          <h3>{running.id === active ? '타이머 작동 중' : '진행 중인 기록을 찾았습니다'}</h3>
+          <h3>
+            {outside
+              ? '다른 캐릭터의 타이머 작동 중'
+              : running.id === active
+                ? '타이머 작동 중'
+                : '진행 중인 기록을 찾았습니다'}
+          </h3>
           <span className="badge">
             {running.activity}
             {running.pcbang ? ' · PC방' : ''}
@@ -283,10 +305,14 @@ function Timer({
           {displayTime(running.start)} 시작
         </p>
         <div className="row">
-          {running.id !== active && (
-            <button onClick={() => setActive(running.id)}>
-              <Play size={15} /> 이어가기
-            </button>
+          {outside && owner ? (
+            <button onClick={() => select(owner.accountId, owner.id)}>{owner.name} 보기</button>
+          ) : (
+            running.id !== active && (
+              <button onClick={() => setActive(running.id)}>
+                <Play size={15} /> 이어가기
+              </button>
+            )
           )}
           <button className="primary" onClick={edit}>
             <Square size={15} /> 타이머 종료
@@ -317,7 +343,7 @@ function Timer({
           void begin()
         }}
       >
-        <Info data={data} value={info} onChange={setInfo} />
+        <Info data={data} players={players} value={info} onChange={setInfo} />
         <div className="actions">
           <button className="primary" type="submit" disabled={busy}>
             <Play size={16} /> 타이머 시작
@@ -373,9 +399,17 @@ function HourlyValue({ data, save, value }: TimeProps & { value: string }) {
 
 export function Time({ data, save, go }: PageProps) {
   const { result, filters, invalid, amount } = useSummary(data, true)
+  const { accountId, characterId } = useBookScope()
+  const players = charactersIn(data, { accountId, characterId }).filter((c) => !c.archived)
   const charts = useMemo(() => timeCharts(data, result), [data, result])
   const running = data.sessions.find((s) => !s.end)
   const [editor, setEditor] = useState<PlaySession | 'new' | null>(null)
+  const previous = editor && editor !== 'new' ? editor : undefined
+  // A timer remains attached to its original character even when stopped from another account.
+  const editorPlayers =
+    previous && !players.some((c) => c.id === previous.characterId)
+      ? data.characters.filter((c) => c.id === previous.characterId)
+      : players
   const names = characterNames(data)
   const payments = new Map(data.transactions.map((t) => [t.id, t]))
   async function remove(s: PlaySession) {
@@ -391,14 +425,16 @@ export function Time({ data, save, go }: PageProps) {
   }
   return (
     <div className="stack ml-insights">
-      {!running && data.characters.every((c) => c.archived) ? (
+      {!running && !players.length ? (
         <section className="panel empty">
           <p>기록을 시작하려면 활성 캐릭터가 필요합니다.</p>
           <button onClick={() => go('characters')}>캐릭터 관리</button>
         </section>
       ) : (
         <Timer
+          key={accountId + ':' + characterId}
           data={data}
+          players={players}
           save={save}
           running={running}
           edit={() => setEditor(running ?? 'new')}
@@ -408,14 +444,15 @@ export function Time({ data, save, go }: PageProps) {
       {editor && (
         <SessionEditor
           data={data}
+          players={editorPlayers}
           save={save}
-          previous={editor === 'new' ? undefined : editor}
+          previous={previous}
           close={() => setEditor(null)}
         />
       )}
       <div className="between">
         <h2>플레이 분석</h2>
-        {running && (
+        {running && players.length > 0 && (
           <button onClick={() => setEditor('new')}>
             <Plus size={16} /> 수동 입력
           </button>

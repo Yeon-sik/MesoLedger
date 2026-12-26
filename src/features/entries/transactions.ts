@@ -18,6 +18,7 @@ export type Draft = {
   copy?: Transaction
   type?: TxType
   itemId?: string
+  itemName?: string
   slot?: string
   characterId?: string
   category?: string

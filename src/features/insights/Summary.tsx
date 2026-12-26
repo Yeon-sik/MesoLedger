@@ -3,6 +3,7 @@ import { SlidersHorizontal, CircleAlert, Calculator, ChevronDown } from 'lucide-
 import { txLabels, type Data, type TxType } from '../../domain/model'
 import { formatAmount } from '../../domain/money'
 import type { PageProps } from '../../components/shared'
+import { useBookScope } from '../../components/BookScope'
 import { Help } from '../../components/Help'
 import { Chart } from './Chart'
 import { PeriodChooser, WeekComparison } from './WeekComparison'
@@ -23,12 +24,23 @@ function filterDate(value: string) {
 }
 
 export function useSummary(data: Data, timeOnly = false) {
-  const [scope, setScope] = useState<Scope>({})
+  const { accountId, characterId } = useBookScope()
+  const [local, setLocal] = useState<Scope>({})
   const [expanded, setExpanded] = useState(() => !window.matchMedia('(max-width:700px)').matches)
-  const filterCount = Object.values(scope).filter(Boolean).length
-  const names = characterNames(data)
-  const worlds = [...new Set(charactersIn(data, { accountId: scope.accountId }).map((c) => c.world))]
-  const chars = charactersIn(data, { ...scope, characterId: undefined })
+  const worlds = [...new Set(charactersIn(data, { accountId }).map((c) => c.world))]
+  const { from, to, type } = local
+  const world =
+    !characterId && local.accountId === accountId && local.world && worlds.includes(local.world)
+      ? local.world
+      : undefined
+  const criteria = { from, to, type, world }
+  const filterCount = Object.values(criteria).filter(Boolean).length
+  // The period reset only clears page filters. Ownership always comes from the book selector.
+  const setScope = (next: Scope) => setLocal({ ...next, accountId })
+  const scope = useMemo<Scope>(
+    () => ({ accountId, characterId, from, to, type, world }),
+    [accountId, characterId, from, to, type, world],
+  )
   const invalid = !!(scope.from && scope.from > (scope.to || localDay(new Date())))
   const result = useMemo(() => report(data, scope), [data, scope])
   const amount = (v: bigint | null, signed = false) =>
@@ -57,59 +69,23 @@ export function useSummary(data: Data, timeOnly = false) {
             </span>
           )}
         </div>
-        <PeriodChooser scope={scope} setScope={setScope} />
+        <PeriodChooser scope={criteria} setScope={setScope} />
       </div>
       <div id="ledger-filters" className="ml-fields" hidden={!expanded}>
-        <label>
-          계정
-          <select
-            value={scope.accountId ?? ''}
-            onChange={(e) =>
-              setScope({
-                ...scope,
-                accountId: e.target.value || undefined,
-                world: undefined,
-                characterId: undefined,
-              })
-            }
-          >
-            <option value="">모든 계정</option>
-            {data.accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          월드
-          <select
-            value={scope.world ?? ''}
-            onChange={(e) =>
-              setScope({ ...scope, world: e.target.value || undefined, characterId: undefined })
-            }
-          >
-            <option value="">모든 월드</option>
-            {worlds.map((w) => (
-              <option key={w}>{w}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          캐릭터
-          <select
-            value={scope.characterId ?? ''}
-            onChange={(e) => setScope({ ...scope, characterId: e.target.value || undefined })}
-          >
-            <option value="">모든 캐릭터</option>
-            {chars.map((c) => (
-              <option key={c.id} value={c.id}>
-                {names.get(c.id)}
-                {c.archived && ' · 보관'}
-              </option>
-            ))}
-          </select>
-        </label>
+        {!characterId && (
+          <label>
+            월드
+            <select
+              value={scope.world ?? ''}
+              onChange={(e) => setScope({ ...scope, world: e.target.value || undefined })}
+            >
+              <option value="">모든 월드</option>
+              {worlds.map((w) => (
+                <option key={w}>{w}</option>
+              ))}
+            </select>
+          </label>
+        )}
         {!timeOnly && (
           <label>
             거래 유형
@@ -152,17 +128,9 @@ export function useSummary(data: Data, timeOnly = false) {
           시작일은 종료일보다 늦을 수 없습니다.
         </p>
       )}
-      {!expanded && (scope.accountId || scope.world || scope.characterId || scope.type) && (
+      {!expanded && (scope.world || scope.type) && (
         <small className="muted">
-          {[
-            scope.characterId
-              ? names.get(scope.characterId)
-              : data.accounts.find((a) => a.id === scope.accountId)?.name,
-            !scope.characterId && scope.world,
-            scope.type && txLabels[scope.type],
-          ]
-            .filter(Boolean)
-            .join(' · ')}
+          {[scope.world, scope.type && txLabels[scope.type]].filter(Boolean).join(' · ')}
         </small>
       )}
     </section>
@@ -289,9 +257,9 @@ export function Dashboard({ data, go, quick }: PageProps) {
           <p>조회 조건에 맞는 거래가 없습니다.</p>
           <button
             className="primary"
-            onClick={() => (data.characters.some((c) => !c.archived) ? quick() : go('characters'))}
+            onClick={() => (result.characters.some((c) => !c.archived) ? quick() : go('characters'))}
           >
-            {data.characters.some((c) => !c.archived) ? '거래 추가' : '캐릭터 등록'}
+            {result.characters.some((c) => !c.archived) ? '거래 추가' : '캐릭터 등록'}
           </button>
         </div>
       )}

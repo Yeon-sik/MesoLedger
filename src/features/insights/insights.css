@@ -255,9 +255,12 @@ label.ml-check {
 .ml-insights .num {
   font-variant-numeric: tabular-nums;
 }
-@container (max-width: 960px) {
+@container (max-width: 650px) {
   .ml-fields {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ml-fields > label:first-child:nth-last-child(3) {
+    grid-column: 1 / -1;
   }
 }
 @container (max-width: 860px) {
@@ -283,7 +286,6 @@ label.ml-check {
     height: 190px;
   }
   .ml-fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
   .ml-fields label {

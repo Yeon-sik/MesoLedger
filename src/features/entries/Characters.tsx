@@ -17,6 +17,7 @@ import {
   UsersRound,
 } from 'lucide-react'
 import { Help } from '../../components/Help'
+import { useBookScope } from '../../components/BookScope'
 import type { PageProps } from '../../components/shared'
 import type { Character, GameAccount } from '../../domain/model'
 import type { NexonProfile } from '../../providers/equipment'
@@ -99,14 +100,17 @@ export function FirstCharacter({
   save,
   afterSave,
   ...props
-}: EditorProps & { afterSave: () => void }) {
+}: EditorProps & { afterSave: () => void; profile?: NexonProfile }) {
   const saved = useRef(false)
+  const scope = useBookScope()
   return (
     <CharacterEditor
       {...props}
-      initialAccount=""
+      initialAccount={scope.accountId}
       save={async (next, message) => {
         saved.current = await save(next, message)
+        const character = next.characters.at(-1)
+        if (saved.current && character) scope.select(character.accountId, character.id)
         return saved.current
       }}
       close={() => {
@@ -205,7 +209,7 @@ export function Characters(props: PageProps) {
   const { data, save } = props
   const [editor, setEditor] = useState<Editor | null>(null)
   const [selected, select] = useState('')
-  const [account, setAccount] = useState('')
+  const { accountId: account, characterId, select: setAccount } = useBookScope()
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
   const close = () => setEditor(null)
@@ -217,7 +221,7 @@ export function Characters(props: PageProps) {
       const character = editor.edit
         ? next.characters.find((c) => c.id === editor.edit?.id)
         : next.characters.at(-1)
-      if (account && character) setAccount(character.accountId)
+      if (character) setAccount(character.accountId, character.id)
       setSearch('')
       setStatus('')
     }
@@ -227,6 +231,7 @@ export function Characters(props: PageProps) {
   const rows = data.characters.filter(
     (c) =>
       (!account || account === c.accountId) &&
+      (!characterId || c.id === characterId) &&
       (!status || c.archived === (status === 'archived')) &&
       [c.name, c.world, c.job, c.role].join(' ').toLowerCase().includes(search.trim().toLowerCase()),
   )
@@ -399,7 +404,7 @@ export function Characters(props: PageProps) {
               )}
             </div>
           )}
-          <Paged rows={rows} key={JSON.stringify([search, account, status])}>
+          <Paged rows={rows} key={JSON.stringify([search, account, characterId, status])}>
             {(slice) =>
               slice.map((c) => (
                 <article key={c.id} className="panel stack ml-character-card" data-archived={c.archived}>
@@ -420,6 +425,15 @@ export function Characters(props: PageProps) {
                       </div>
                     </div>
                     <div className="actions ml-character-actions">
+                      <button
+                        onClick={() => {
+                          setAccount(c.accountId, c.id)
+                          props.go('items')
+                        }}
+                      >
+                        <Swords />
+                        장비창
+                      </button>
                       <button onClick={() => setLookup({ initial: c.name })}>
                         <Shield />
                         장비 정보

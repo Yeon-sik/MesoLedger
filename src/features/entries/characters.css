@@ -180,13 +180,13 @@
     font-size: 0.88rem;
     gap: 5px;
   }
-  .ml-character-actions:has(.danger) {
-    grid-template-columns: repeat(4, minmax(0, 1fr)) 44px;
+  .ml-character-actions {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
-  .ml-character-actions:has(.danger) button:not(.danger) {
+  .ml-character-actions button {
     grid-column: span 2;
   }
-  .ml-character-actions:has(.danger) button:first-child:not(.danger) {
+  .ml-character-actions:not(:has(.danger)) button:nth-child(-n + 2) {
     grid-column: span 3;
   }
 }

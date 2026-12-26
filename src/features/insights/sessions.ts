@@ -5,8 +5,8 @@ import { localInput } from './math'
 
 export type SessionInfo = Pick<PlaySession, 'characterId' | 'activity' | 'pcbang' | 'category'>
 
-export function initialInfo(data: Data): SessionInfo {
-  const active = data.characters.filter((c) => !c.archived)
+export function initialInfo(data: Data, players = data.characters): SessionInfo {
+  const active = players.filter((c) => !c.archived)
   return {
     characterId: active.find((c) => c.id === data.settings.lastCharacterId)?.id ?? active[0]?.id ?? '',
     activity: '보스',

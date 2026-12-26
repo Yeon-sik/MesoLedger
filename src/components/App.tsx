@@ -31,6 +31,7 @@ import { Help } from './Help'
 import { Characters, Transactions, Items, QuickTransaction } from '../features/entries'
 import { Dashboard, Analytics, Scenarios, Time } from '../features/insights'
 import { Settings } from './Settings'
+import { BookScopeProvider, ScopeBar } from './BookScope'
 
 const views = {
   '': Dashboard,
@@ -426,11 +427,14 @@ export default function App({ initial }: { initial: Page }) {
               </button>
             </div>
           )}
-          <div className="page-content" key={page}>
-            {page === '' && !data.characters.length ? <Welcome {...props} /> : <View {...props} />}
-          </div>
-          {finder && <PageFinder go={go} close={() => find(false)} />}
-          {quick && <QuickTransaction {...props} close={() => open(false)} />}
+          <BookScopeProvider key={data.profile.id} data={data}>
+            {page !== 'settings' && page !== 'scenarios' && <ScopeBar data={data} />}
+            <div className="page-content" key={page}>
+              {page === '' && !data.characters.length ? <Welcome {...props} /> : <View {...props} />}
+            </div>
+            {finder && <PageFinder go={go} close={() => find(false)} />}
+            {quick && <QuickTransaction {...props} close={() => open(false)} />}
+          </BookScopeProvider>
           {toast && (
             <div className="toast" role="status">
               <Check size={17} />

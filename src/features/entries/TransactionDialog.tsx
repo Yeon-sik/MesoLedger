@@ -2,6 +2,7 @@ import { useId, useMemo, useState } from 'react'
 import { format, isValid, parseISO, subWeeks } from 'date-fns'
 import { History } from 'lucide-react'
 import { Help } from '../../components/Help'
+import { useBookScope } from '../../components/BookScope'
 import { AmountField, Modal } from '../../components/shared'
 import { now, txLabels, type Data, type Transaction, type Currency, type TxType } from '../../domain/model'
 import { formatAmount } from '../../domain/money'
@@ -38,7 +39,16 @@ import './transactions.css'
 
 export function QuickTransaction({ draft, ...props }: EditorProps & { draft?: Draft }) {
   const [next, setNext] = useState({ draft, revision: 0 })
-  if (!props.data.characters.some((c) => !c.archived) && !draft?.edit) {
+  const { accountId, characterId } = useBookScope()
+  const edit = next.draft?.edit
+  const owner = edit?.characterId ?? next.draft?.characterId ?? next.draft?.copy?.characterId
+  // Received transfers and an item's earlier history can belong to a different sender.
+  const selectable = props.data.characters.filter((c) => {
+    if (c.archived && edit?.characterId !== c.id) return false
+    if (owner && c.id === owner) return true
+    return (!accountId || c.accountId === accountId) && (!characterId || c.id === characterId)
+  })
+  if (!selectable.length || (owner && !selectable.some((c) => c.id === owner))) {
     return (
       <Modal title="거래 추가" close={props.close}>
         <div className="stack">
@@ -61,6 +71,7 @@ export function QuickTransaction({ draft, ...props }: EditorProps & { draft?: Dr
       {...props}
       key={next.revision}
       draft={next.draft ?? {}}
+      selectable={selectable}
       continued={next.revision > 0}
       continueEntry={(draft) => setNext({ draft, revision: next.revision + 1 })}
     />
@@ -178,6 +189,7 @@ function WeeklyRepeat({
 }
 
 function RelatedField({ data, edit, value }: { data: Data; edit?: Transaction; value?: string }) {
+  const { accountId, characterId } = useBookScope()
   const [open, setOpen] = useState(!!value)
   const [relatedId, setRelatedId] = useState(value ?? '')
   const [search, setSearch] = useState('')
@@ -185,8 +197,8 @@ function RelatedField({ data, edit, value }: { data: Data; edit?: Transaction; v
     if (!open) return []
     const rows = filterRows(data, lookup(data), {
       search,
-      character: '',
-      account: '',
+      character: characterId,
+      account: accountId,
       type: '',
       currency: '',
       from: '',
@@ -198,7 +210,7 @@ function RelatedField({ data, edit, value }: { data: Data; edit?: Transaction; v
     const chosen = data.transactions.find((t) => t.id === relatedId)
     if (chosen && !rows.includes(chosen)) rows.unshift(chosen)
     return rows
-  }, [data, edit, relatedId, search, open])
+  }, [data, edit, relatedId, search, open, accountId, characterId])
   return (
     <details className="wide" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>관련 거래 연결 (선택){relatedId && ' · 연결됨'}</summary>
@@ -233,19 +245,21 @@ function RelatedField({ data, edit, value }: { data: Data; edit?: Transaction; v
 
 function TransactionEditor({
   draft,
+  selectable,
   continueEntry,
   continued,
   ...props
 }: EditorProps & {
   draft: Draft
+  selectable: Data['characters']
   continued: boolean
   continueEntry: (draft: Draft) => void
 }) {
   const { data } = props
   const { edit, copy } = draft
   const source = edit ?? copy
-  const selectable = data.characters.filter((c) => !c.archived || c.id === edit?.characterId)
-  const preferred = draft.characterId ?? source?.characterId ?? data.settings.lastCharacterId
+  const preferred =
+    edit?.characterId ?? draft.characterId ?? copy?.characterId ?? data.settings.lastCharacterId
   const initialType = draft.type ?? source?.type ?? 'boss'
   const [type, setType] = useState<TxType>(initialType)
   const [characterId, setCharacterId] = useState(
@@ -341,7 +355,7 @@ function TransactionEditor({
         <>
           <label>
             아이템명
-            <input name="name" required maxLength={40} defaultValue={item?.name} />
+            <input name="name" required maxLength={40} defaultValue={item?.name ?? draft.itemName} />
           </label>
           <label>
             장비 부위

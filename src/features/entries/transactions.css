@@ -97,6 +97,10 @@
   grid-template-columns: 1fr;
   min-width: 0;
 }
+.tx-filters .tx-search,
+.tx-extra > label:first-child {
+  grid-column: span 2;
+}
 .tx-filters .tx-search > span {
   position: relative;
 }
@@ -201,9 +205,5 @@
   }
   .tx-choices button {
     flex: 1;
-  }
-  .tx-filters .tx-search,
-  .tx-filters .tx-sort {
-    grid-column: 1 / -1;
   }
 }
