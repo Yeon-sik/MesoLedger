@@ -1,6 +1,14 @@
 import { defineConfig } from 'astro/config'
 import react from '@astrojs/react'
 import tailwind from '@tailwindcss/vite'
+import { copyFileSync, mkdirSync } from 'node:fs'
+
+// Tesseract resolves language files by language code, including during local development.
+mkdirSync('public/ocr', { recursive: true })
+copyFileSync(
+  'node_modules/@tesseract.js-data/kor/4.0.0_best_int/kor.traineddata.gz',
+  'public/ocr/kor.traineddata.gz',
+)
 
 const site = process.env.SITE_URL || (process.env.CF_PAGES_URL ?? 'http://localhost:4321')
 const base = process.env.BASE_PATH || '/'

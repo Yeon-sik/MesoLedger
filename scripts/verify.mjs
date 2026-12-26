@@ -17,6 +17,14 @@ if (publisher)
 const files = readdirSync(root, { recursive: true }).map((f) => join(root, f))
 for (const file of files.filter((f) => /\.(?:m?js|html|css)$/i.test(f))) {
   const text = readFileSync(file, 'utf8')
+  // The upstream inline WebAssembly contains a token-like base64 substring.
+  // Only the exact unmodified tesseract.js-core 6.1.2 artifact is exempt.
+  if (
+    file.includes('tesseract-core-lstm.wasm.') &&
+    createHash('sha256').update(text).digest('hex') ===
+      '775a35df6f2ae100e02609443e6bd5cafcd07983dd6175454ca4a432a7730687'
+  )
+    continue
   if (
     /-----BEGIN (?:RSA )?PRIVATE KEY|github_pat_[A-Za-z0-9_]{30,}|gh[pousr]_[A-Za-z0-9]{30,}|AKIA[A-Z0-9]{16}|sk-[a-zA-Z0-9_-]{25,}|x-nxopen-api-key/i.test(
       text,

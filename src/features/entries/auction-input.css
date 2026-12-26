@@ -1,0 +1,65 @@
+.auction-input {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.auction-input input[hidden] {
+  display: none;
+}
+.auction-input button:first-of-type {
+  color: var(--purple);
+  min-height: 36px;
+  font-size: 0.88rem;
+  padding: 6px 10px;
+}
+.auction-input kbd {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+.auction-input small {
+  flex-basis: 100%;
+}
+.auction-result {
+  display: grid;
+  gap: 8px;
+}
+.auction-result img {
+  width: 100%;
+  border-radius: 5px;
+}
+.auction-result label {
+  font-size: 0.87rem;
+}
+.auction-result input[type='checkbox'] {
+  accent-color: var(--purple);
+}
+.auction-result .auction-world {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.auction-world b {
+  background: #a0a43c;
+  color: white;
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+.cost-scrolls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.cost-scrolls button {
+  min-height: 36px;
+  font-size: 0.83rem;
+  padding: 5px 9px;
+}
+.cost-scrolls select {
+  font-size: 0.88rem;
+}
+@media (pointer: coarse) {
+  .auction-input kbd {
+    display: none;
+  }
+}

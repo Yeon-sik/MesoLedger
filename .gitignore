@@ -1,4 +1,5 @@
 node_modules/
+public/ocr/kor.traineddata.gz
 dist/
 .astro/
 .impeccable/
