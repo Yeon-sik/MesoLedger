@@ -1,0 +1,263 @@
+dialog:has(> .ml-gear) {
+  width: min(810px, 96vw);
+}
+.ml-gear,
+.ml-gear-results {
+  display: grid;
+  gap: 14px;
+}
+.ml-gear small,
+.ml-gear-assist {
+  color: var(--muted);
+}
+.ml-gear-modes {
+  background: var(--bg);
+  padding: 4px;
+  border-radius: 13px;
+  display: grid;
+  gap: 4px;
+  grid-template-columns: 1fr 1fr;
+}
+.ml-gear-modes button {
+  font-size: 0.91rem;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  padding-inline: 4px;
+}
+.ml-gear-modes button[aria-pressed='true'] {
+  background: var(--raised);
+  color: var(--text);
+  border-color: var(--line);
+}
+.ml-gear-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+.ml-gear-search:has(input[type='date']) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto;
+}
+.ml-gear-search button {
+  min-height: 46px;
+}
+.ml-gear-assist {
+  font-size: 0.88rem;
+}
+.ml-gear-assist summary {
+  width: fit-content;
+}
+.ml-gear-assist details[open] {
+  flex-basis: 100%;
+}
+.ml-gear-assist p {
+  margin-bottom: 6px;
+}
+.ml-gear-profile {
+  border-bottom: 1px solid var(--line);
+  padding: 4px 0 14px;
+}
+.ml-gear-profile h3 {
+  font-size: 1.2rem;
+  margin-bottom: 3px;
+}
+.ml-gear-profile h3 span {
+  color: var(--gold);
+  vertical-align: middle;
+}
+.ml-gear-profile button {
+  font-size: 0.88rem;
+}
+.ml-gear-periods {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.ml-gear-periods button {
+  flex: 1 1 8.4rem;
+  display: grid;
+  gap: 5px;
+  padding: 10px 5px;
+  background: var(--surface);
+}
+.ml-gear-results button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--purple) 10%, var(--surface));
+  border-color: var(--purple);
+  color: var(--purple);
+}
+.ml-gear-dates {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-weight: 670;
+  font-size: 0.92rem;
+}
+.ml-gear-dates > span {
+  display: grid;
+}
+.ml-gear-dates small {
+  font-weight: 510;
+}
+.ml-gear-dates svg {
+  color: var(--muted);
+}
+.ml-gear-controls select {
+  width: auto;
+  font-size: 0.93rem;
+}
+.ml-gear-controls label {
+  cursor: pointer;
+}
+.ml-gear-rows {
+  border-block: 1px solid var(--line);
+}
+.ml-gear-row + .ml-gear-row {
+  border-top: 1px solid var(--line);
+}
+.ml-gear-row > summary {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  padding: 12px 6px;
+  list-style: none;
+  line-height: 1.4;
+}
+.ml-gear-row summary::-webkit-details-marker {
+  display: none;
+}
+.ml-gear-row[open] > summary {
+  margin-bottom: 0;
+}
+.ml-gear-row > summary:is(:focus-visible, :hover) {
+  background: color-mix(in srgb, var(--raised) 65%, transparent);
+}
+.ml-gear-row > summary > svg {
+  grid-column: 4;
+  color: var(--muted);
+}
+.ml-gear-row[open] > summary > svg {
+  transform: rotate(180deg);
+}
+.ml-gear-glyph {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  color: var(--purple);
+  border: 1px solid var(--line);
+  background: var(--raised);
+  border-radius: 10px;
+  box-shadow: 0 3px 0 var(--line);
+}
+.ml-gear-glyph .gear-icon {
+  width: 35px;
+  max-width: none;
+}
+.ml-gear-glyph svg.gear-fallback {
+  width: 21px;
+  height: 21px;
+}
+.ml-gear-title {
+  display: grid;
+  gap: 2px;
+}
+.ml-gear-title > span:first-child {
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+.ml-gear-title b {
+  color: var(--purple);
+  margin-left: 8px;
+}
+.ml-gear-stars {
+  color: var(--gold);
+  white-space: nowrap;
+}
+.ml-gear-options {
+  background: var(--bg);
+  padding: 8px 14px;
+  border-radius: 10px;
+  margin-bottom: 12px;
+  font-size: 0.9rem;
+}
+.ml-gear-options > div {
+  display: grid;
+  grid-template-columns: minmax(4.6rem, 17%) minmax(0, 1fr);
+  gap: 12px;
+  padding-block: 5px;
+}
+.ml-gear-options dt {
+  color: var(--muted);
+}
+.ml-gear-options [data-changed='true'] dd {
+  color: var(--gold);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .ml-gear-glyph {
+    transition: transform 0.18s;
+    transform-style: preserve-3d;
+  }
+  .ml-gear-glyph :is(.gear-icon, svg.gear-fallback) {
+    transform: translateZ(6px);
+  }
+  .ml-gear-row summary:hover .ml-gear-glyph {
+    transform: perspective(160px) rotateY(-18deg) rotateX(9deg) translateY(-2px);
+  }
+}
+@media (max-width: 740px) {
+  .ml-gear-search,
+  .ml-gear-search:has(input[type='date']) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ml-gear-search:not(:has(input[type='date'])) label:first-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 540px) {
+  .ml-gear,
+  .ml-gear-results {
+    gap: 11px;
+  }
+  .ml-gear-modes button {
+    font-size: 0.84rem;
+    gap: 4px;
+  }
+  .ml-gear-periods button {
+    flex-basis: 6.8rem;
+  }
+  .ml-gear-periods small {
+    font-size: 0.79rem;
+  }
+  .ml-gear-search,
+  .ml-gear-search:has(input[type='date']) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ml-gear-dates,
+  .ml-gear-controls > .row {
+    justify-content: space-between;
+    width: 100%;
+  }
+  .ml-gear-controls select {
+    max-width: 55%;
+  }
+  .ml-gear-row > summary {
+    padding-inline: 0;
+    grid-template-columns: auto 1fr auto;
+    gap: 4px 10px;
+    font-size: 0.91rem;
+  }
+  .ml-gear-stars {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .ml-gear-row > summary > svg {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .ml-gear-options > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+}

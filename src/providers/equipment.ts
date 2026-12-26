@@ -2,7 +2,11 @@ import { z } from 'zod'
 const item = z.object({ slot: z.string(), name: z.string(), fields: z.record(z.string(), z.string()) })
 export const resultSchema = z.object({
   profile: z.object({ name: z.string(), world: z.string(), job: z.string(), level: z.number() }),
-  frames: z.array(z.object({ day: z.string(), items: z.array(item).nullable() })).min(1),
+  frames: z
+    .array(
+      z.object({ day: z.string(), preset: z.number().int().nullish(), items: z.array(item).nullable() }),
+    )
+    .min(1),
 })
 export type Gear = z.infer<typeof item>
 export function koreaDate(daysAgo: number) {

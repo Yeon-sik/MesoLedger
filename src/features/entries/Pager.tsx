@@ -7,13 +7,23 @@ const PAGE_SIZE = 30
 export function Paged<T>({
   rows,
   children,
+  selection,
 }: {
   rows: readonly T[]
   children: (rows: readonly T[]) => ReactNode
+  selection?: { current: T | undefined; select: (row: T) => void }
 }) {
   const [index, setIndex] = useState(0)
   const pages = Math.ceil(rows.length / PAGE_SIZE)
-  const page = Math.min(index, Math.max(0, pages - 1))
+  const page = selection
+    ? Math.floor(
+        Math.max(0, selection.current === undefined ? 0 : rows.indexOf(selection.current)) / PAGE_SIZE,
+      )
+    : Math.min(index, Math.max(0, pages - 1))
+  function navigate(target: number) {
+    if (selection) selection.select(rows[target * PAGE_SIZE])
+    else setIndex(target)
+  }
   return (
     <>
       {children(rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE))}
@@ -22,7 +32,7 @@ export function Paged<T>({
           <button
             type="button"
             disabled={!page}
-            onClick={() => setIndex(page - 1)}
+            onClick={() => navigate(page - 1)}
             aria-label="이전 페이지"
           >
             <ChevronLeft size={16} />
@@ -33,7 +43,7 @@ export function Paged<T>({
           <button
             type="button"
             disabled={page + 1 >= pages}
-            onClick={() => setIndex(page + 1)}
+            onClick={() => navigate(page + 1)}
             aria-label="다음 페이지"
           >
             <ChevronRight size={16} />

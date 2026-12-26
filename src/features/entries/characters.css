@@ -1,0 +1,129 @@
+.ml-character-toolbar.stack {
+  gap: 14px;
+}
+.ml-character-lookup {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.ml-character-lookup h3,
+.ml-character-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ml-character-lookup h3 svg {
+  color: var(--purple);
+  width: 19px;
+}
+.ml-character-lookup .actions button:first-child,
+.ml-character-actions button:first-child {
+  color: var(--purple);
+  background: color-mix(in srgb, var(--purple) 10%, var(--surface));
+}
+.ml-character-all[aria-pressed='true'] {
+  color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 10%, transparent);
+}
+.ml-character-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.ml-character-list.stack {
+  gap: 12px;
+}
+.ml-character-none {
+  display: grid;
+  place-items: center;
+  gap: 12px;
+}
+.ml-character-card.panel {
+  padding-block: 18px;
+  transition: border-color 0.18s;
+}
+.ml-character-card:has([aria-expanded='true']) {
+  border-color: color-mix(in srgb, var(--purple) 60%, var(--line));
+}
+.ml-character-card[data-archived='true'] .ml-character-name {
+  color: var(--muted);
+  filter: grayscale(1);
+}
+.ml-character-name {
+  gap: 15px;
+}
+.ml-character-name p {
+  margin-top: 3px;
+  font-size: 0.9rem;
+}
+.ml-character-token {
+  --token: var(--purple);
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 15px;
+  color: var(--token);
+  background: color-mix(in srgb, var(--token) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--token) 27%, var(--surface));
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--token) 30%, var(--surface));
+}
+.ml-character-token[data-role='본캐'] {
+  --token: var(--gold);
+}
+.ml-character-token[data-role='주보캐'] {
+  --token: var(--positive);
+}
+.ml-character-actions {
+  gap: 7px;
+}
+.ml-character-actions button {
+  padding-inline: 11px;
+}
+.ml-character-actions button[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .ml-character-token {
+    transform-style: preserve-3d;
+    transition: transform 0.24s ease;
+  }
+  .ml-character-token svg {
+    transform: translateZ(7px);
+  }
+  .ml-character-card:hover .ml-character-token {
+    transform: perspective(200px) rotateY(-20deg) rotateX(8deg);
+  }
+}
+@media (max-width: 720px) {
+  .ml-character-filters,
+  .ml-character-toolbar .actions,
+  .ml-character-actions {
+    width: 100%;
+  }
+  .ml-character-toolbar .actions,
+  .ml-character-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .ml-character-toolbar .actions button,
+  .ml-character-actions button {
+    padding-inline: 4px;
+    font-size: 0.88rem;
+    gap: 5px;
+  }
+  .ml-character-actions:has(.danger) {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) 44px;
+  }
+  .ml-character-actions:has(.danger) button:not(.danger) {
+    grid-column: span 2;
+  }
+  .ml-character-actions:has(.danger) button:first-child:not(.danger) {
+    grid-column: span 3;
+  }
+}
+@media (max-width: 374px) {
+  .ml-character-lookup .actions svg {
+    display: none;
+  }
+}

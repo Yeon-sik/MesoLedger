@@ -16,6 +16,7 @@ const profile = z.object({
   character_level: z.number(),
 })
 const equipment = z.object({
+  preset_no: z.number().int().nullish(),
   item_equipment: z
     .array(
       z.object({
@@ -74,6 +75,7 @@ export async function lookup(body, key, request = fetch, signal) {
     const response = await get('character/item-equipment', day ? { ocid, date: day } : { ocid }, equipment)
     frames.push({
       day,
+      preset: response?.preset_no ?? null,
       items:
         response?.item_equipment.map((item) => {
           const stats = (o) =>

@@ -1,104 +1,251 @@
 import { useEffect, useRef, useState } from 'react'
-import { Search } from 'lucide-react'
+import { ArrowRight, ChevronDown, History, Search, Shield } from 'lucide-react'
 import { z } from 'zod'
+import { Help } from '../../components/Help'
 import { Modal } from '../../components/shared'
 import { changes, koreaDate, resultSchema, type Gear } from '../../providers/equipment'
+import { GearIcon } from './GearArt'
+import './nexon-equipment.css'
 
 type Result = z.infer<typeof resultSchema>
-function Difference({ before, after }: { before: Gear[]; after: Gear[] }) {
-  const diff = changes(before, after)
-  if (!diff.length) return <p className="muted">변동 없음</p>
+type Frame = Result['frames'][number]
+type Change = ReturnType<typeof changes>[number]
+
+// Standalone fixture. It never reads the ledger or goes through the relay.
+const staff = (stars: number): Gear => ({
+  slot: '무기',
+  name: '아케인셰이드 스태프',
+  fields: {
+    스타포스: String(stars),
+    잠재능력: '레전드리 / 마력 +12% / 보스 공격 시 데미지 +30%',
+    에디셔널: '에픽 / 마력 +6%',
+  },
+})
+const hat = (potential: string): Gear => ({
+  slot: '모자',
+  name: '하이네스 던위치햇',
+  fields: { 스타포스: '18', 잠재능력: potential, '주문서 강화': '11' },
+})
+const ring: Gear = {
+  slot: '반지1',
+  name: '가디언 엔젤 링',
+  fields: { 스타포스: '18', 잠재능력: '유니크 / INT +9%' },
+}
+const cape: Gear = {
+  slot: '망토',
+  name: '앱솔랩스 메이지케이프',
+  fields: { 스타포스: '17', 잠재능력: '에픽 / INT +6%' },
+}
+const oldRing: Gear = { slot: '반지1', name: '실버블라썸 링', fields: { 스타포스: '10' } }
+const firstHat = hat('유니크 / INT +9%')
+const example: Result = {
+  profile: { name: '단풍연습생', world: '루나', level: 275, job: '비숍' },
+  frames: [
+    { day: '2025-11-22', preset: 1, items: [staff(22), hat('레전드리 / INT +12%'), ring, cape] },
+    { day: '2025-11-15', preset: 1, items: [staff(17), firstHat, oldRing, cape] },
+    { day: '2025-11-08', preset: 2, items: [staff(17), firstHat, ring] },
+    { day: '2025-11-01', preset: 2, items: [staff(17), firstHat, ring, cape] },
+  ],
+}
+
+function GearRow({ item, diff }: { item: Gear; diff?: Change }) {
+  const { slot, name, fields } = item
+  const { old, next } = diff ?? {}
+  const keys = [...new Set([...Object.keys(old?.fields ?? {}), ...Object.keys(fields)])]
+  const stars = fields['스타포스']
+  const starChange = old && next && diff?.fields.includes('스타포스')
   return (
-    <div className="stack">
-      {diff.map(({ slot, kind, old, next, fields }) => (
-        <div key={slot}>
-          <strong>
-            {slot} · {kind}
-          </strong>
-          <p>
-            {old?.name ?? '미장착'} → {next?.name ?? '미장착'}
-          </p>
-          {old &&
-            next &&
-            fields.map((key) => (
-              <p key={key}>
-                <b>{key}</b> {old.fields[key] || '없음'} → {next.fields[key] || '없음'}
-              </p>
-            ))}
-        </div>
-      ))}
-    </div>
+    <details className="ml-gear-row">
+      <summary>
+        <span className="ml-gear-glyph" aria-hidden>
+          <GearIcon slot={slot} />
+        </span>
+        <span className="ml-gear-title">
+          <span>
+            {slot}
+            {diff && <b>{diff.kind}</b>}
+          </span>
+          {diff && old?.name !== next?.name ? (
+            <span>
+              {old?.name ?? '미장착'} → {next?.name ?? '미장착'}
+            </span>
+          ) : (
+            name
+          )}
+        </span>
+        {starChange ? (
+          <span className="ml-gear-stars">
+            ★ {old.fields['스타포스'] || '–'} → {next.fields['스타포스'] || '–'}
+          </span>
+        ) : stars && stars !== '0' && (!diff || next) ? (
+          <span className="ml-gear-stars">★ {stars}</span>
+        ) : null}
+        <ChevronDown size={17} aria-hidden />
+      </summary>
+      <dl className="ml-gear-options">
+        {keys.map((key) => {
+          const changed = diff?.fields.includes(key)
+          if (!old?.fields[key] && !fields[key]) return null
+          return (
+            <div key={key} data-changed={changed}>
+              <dt>{key}</dt>
+              <dd>
+                {changed
+                  ? (old?.fields[key] || '없음') + ' → ' + (next?.fields[key] || '없음')
+                  : fields[key]}
+              </dd>
+            </div>
+          )
+        })}
+        {!keys.some((key) => old?.fields[key] || fields[key]) && (
+          <div>
+            <dt>옵션</dt>
+            <dd>정보 없음</dd>
+          </div>
+        )}
+      </dl>
+    </details>
   )
 }
-function Results({ profile, frames }: Result) {
-  const current = frames[0].items
-  const [slot, filter] = useState('')
-  const select = (items: Gear[]) => (slot ? items.filter((i) => i.slot === slot) : items)
-  const slots = [...new Set(frames.flatMap((f) => f.items?.map((i) => i.slot) ?? []))]
+
+function Snapshot({ frame }: { frame: Frame }) {
   return (
-    <>
-      <h3>
-        {profile.name} · {profile.world} · Lv. {profile.level} {profile.job}
-      </h3>
-      <label>
-        장비 부위 필터
-        <select value={slot} onChange={(e) => filter(e.target.value)}>
-          <option value="">모든 부위</option>
-          {slots.map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
-      </label>
-      <h3>현재 장비 정보 · {current?.length ?? 0}개</h3>
-      {current &&
-        select(current).map((i) => (
-          <details key={i.slot}>
-            <summary>
-              {i.slot} · {i.name} {i.fields['스타포스'] && '★' + i.fields['스타포스']}
-            </summary>
-            {Object.entries(i.fields).map(
-              ([k, v]) =>
-                v && (
-                  <p key={k}>
-                    <strong>{k}</strong> {v}
-                  </p>
-                ),
-            )}
-          </details>
-        ))}
-      {current && !select(current).length && <p>현재 장착된 장비가 없습니다.</p>}
-      {frames.length > 1 && (
+    <span>
+      {frame.day || '현재'}
+      {frame.preset != null && <small>프리셋 {frame.preset}</small>}
+    </span>
+  )
+}
+
+function Results({ profile, frames, fetchedAt }: Result & { fetchedAt?: string }) {
+  const [slot, filter] = useState('')
+  const [changedOnly, setChangedOnly] = useState(true)
+  const periods = frames.slice(1).map((before, i) => {
+    const after = frames[i]
+    return {
+      before,
+      after,
+      diff: before.items && after.items ? changes(before.items, after.items) : null,
+    }
+  })
+  const [index, setIndex] = useState(() => periods.findIndex((p) => p.diff !== null))
+  const period = periods[index]
+  const snapshot = period?.after ?? frames[0]
+  const changed = new Map(period?.diff?.map((d) => [d.slot, d]))
+  const slots = new Set(frames.flatMap((frame) => frame.items?.map((i) => i.slot) ?? []))
+  const items = [...(snapshot.items ?? [])]
+  for (const diff of changed.values()) {
+    if (diff.old && !diff.next) items.push(diff.old)
+  }
+  const shown = items.filter(
+    (i) => (!slot || i.slot === slot) && (!period || !changedOnly || changed.has(i.slot)),
+  )
+  return (
+    <section className="ml-gear-results" aria-label="장비 정보">
+      <div className="between ml-gear-profile">
+        <div>
+          <h3>
+            {profile.name} {!fetchedAt && <span className="badge">예시</span>}
+          </h3>
+          <small>
+            {profile.world} · Lv. {profile.level} {profile.job}
+          </small>
+        </div>
+        {fetchedAt && <small>조회 {fetchedAt} KST</small>}
+        <button aria-pressed={!period} onClick={() => setIndex(-1)}>
+          <Shield /> 현재 장비 정보 {frames[0].items?.length ?? '–'}개
+        </button>
+      </div>
+      {periods.length > 0 && (
         <>
-          <h3>장비 변동 추이</h3>
-          <p className="muted">
-            조회 시점 사이의 차이입니다. 프리셋 변경도 포함되며 같은 이름의 장비 교체와 강화는 구분할 수
-            없습니다.
-          </p>
-          {frames.slice(1).map((frame, i) => {
-            const newer = frames[i]
-            return (
-              <section className="panel stack" key={frame.day}>
-                <strong>
-                  {frame.day} → {newer.day || '현재'}
-                </strong>
-                {frame.items && newer.items ? (
-                  <Difference before={select(frame.items)} after={select(newer.items)} />
-                ) : (
-                  <p>해당 날짜의 장비 정보가 없어 비교를 건너뛰었습니다.</p>
-                )}
-              </section>
-            )
-          })}
+          <div className="row">
+            <h3>장비 변동 추이</h3>
+            <Help label="장비 비교">
+              한국 시간 기준으로 앞뒤 두 시점의 착용 장비를 비교합니다. 프리셋 전환에 따른 차이도
+              포함됩니다. 같은 이름의 장비를 교체했는지 강화했는지, 정확히 언제 바뀌었는지는 알 수 없습니다.
+            </Help>
+          </div>
+          <div className="ml-gear-periods" role="group" aria-label="비교 구간">
+            {periods.map(({ before, after, diff }, i) => (
+              <button
+                key={before.day}
+                disabled={!diff}
+                aria-pressed={index === i}
+                onClick={() => setIndex(i)}
+              >
+                <small>
+                  {before.day.slice(5).replace('-', '.')} → {after.day.slice(5).replace('-', '.') || '현재'}
+                </small>
+                <b>{diff ? diff.length + '개 변동' : '자료 없음'}</b>
+              </button>
+            ))}
+          </div>
+          {periods.some((p) => !p.diff) && (
+            <small className="muted">자료가 없는 구간은 비교를 건너뛰었습니다.</small>
+          )}
         </>
       )}
-    </>
+      <div className="between ml-gear-controls">
+        <div className="ml-gear-dates" aria-live="polite">
+          {period && (
+            <>
+              <Snapshot frame={period.before} />
+              <ArrowRight size={17} aria-label="부터" />
+            </>
+          )}
+          <Snapshot frame={snapshot} />
+        </div>
+        <div className="row">
+          <select aria-label="장비 부위 필터" value={slot} onChange={(e) => filter(e.target.value)}>
+            <option value="">모든 부위</option>
+            {[...slots].map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+          {period && (
+            <label>
+              <input
+                type="checkbox"
+                checked={changedOnly}
+                onChange={(e) => setChangedOnly(e.target.checked)}
+              />
+              변경만 보기
+            </label>
+          )}
+        </div>
+      </div>
+      <div className="ml-gear-rows">
+        {shown.map((item) => (
+          <GearRow key={index + item.slot} item={item} diff={changed.get(item.slot)} />
+        ))}
+        {!shown.length && (
+          <p className="empty">
+            {!snapshot.items
+              ? '장비 정보가 없습니다.'
+              : period && changedOnly
+                ? '변동 없음'
+                : '장착된 장비가 없습니다.'}
+          </p>
+        )}
+      </div>
+    </section>
   )
 }
-export function NexonEquipment({ initial, close }: { initial: string; close: () => void }) {
+
+export function NexonEquipment({
+  initial,
+  close,
+  startDemo = false,
+}: {
+  initial: string
+  close: () => void
+  startDemo?: boolean
+}) {
+  const [demo, setDemo] = useState(startDemo)
   const [name, setName] = useState(initial)
   const [period, setPeriod] = useState('date')
   const [day, setDay] = useState(koreaDate(7))
-  const [result, setResult] = useState<Result>()
+  const [result, setResult] = useState<Result & { fetchedAt: string }>()
   const [error, fail] = useState('')
   const [busy, setBusy] = useState(false)
   const controller = useRef<AbortController | null>(null)
@@ -134,14 +281,22 @@ export function NexonEquipment({ initial, close }: { initial: string; close: () 
       }
       const parsed = resultSchema.parse(json)
       for (const f of parsed.frames) if (f.items) changes([], f.items)
-      setResult(parsed)
+      const fetchedAt = new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'Asia/Seoul',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(new Date())
+      setResult({ ...parsed, fetchedAt })
     } catch (e) {
       if (!cancel.signal.aborted)
         fail(
           e instanceof z.ZodError
             ? '장비 응답 형식을 확인하세요.'
             : e instanceof TypeError
-              ? '로컬 연결 프로그램 실행과 브라우저의 로컬 네트워크 접근 권한을 확인하세요.'
+              ? '연결 프로그램을 찾지 못했습니다. 처음 연결하는 방법을 확인하세요.'
               : (e as Error).message,
         )
     } finally {
@@ -150,95 +305,101 @@ export function NexonEquipment({ initial, close }: { initial: string; close: () 
     }
   }
   return (
-    <Modal title="넥슨 캐릭터 검색" close={close}>
-      <div className="stack">
-        <p>
-          검색할 때만 이 PC의 연결 프로그램을 통해 넥슨에 닉네임과 조회 날짜를 보냅니다. 결과는 창을 닫으면
-          사라지며 장부 금액은 바뀌지 않습니다.
-        </p>
-        <details open={!!error}>
-          <summary>처음 연결하는 방법</summary>
-          <p>
-            메소장부 프로젝트의 .env.local에 발급받은 NEXON_API_KEY를 설정하고 터미널에서{' '}
-            <code>npm run nexon</code>을 실행하세요. 같은 PC에서 사용하며 종료는 Ctrl+C입니다.
-          </p>
-          <a
-            href="https://github.com/Yeon-sik/MesoLedger/blob/main/docs/NEXON.md"
-            target="_blank"
-            rel="noreferrer"
-          >
-            설치 및 키 설정 안내 ↗
-          </a>
-        </details>
-        <form
-          className="stack"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void search()
-          }}
-        >
-          <label>
-            검색할 닉네임
-            <input
-              required
-              maxLength={40}
-              value={name}
-              disabled={busy}
-              onChange={(e) => {
-                setName(e.target.value)
+    <Modal title={demo ? '예시 장비 비교' : '넥슨 캐릭터 검색'} close={close} readOnly>
+      <div className="ml-gear">
+        <div role="group" aria-label="조회 방식" className="ml-gear-modes">
+          <button aria-pressed={!demo} disabled={busy} onClick={() => setDemo(false)}>
+            <Search />
+            넥슨 조회
+          </button>
+          <button aria-pressed={demo} disabled={busy} onClick={() => setDemo(true)}>
+            <History />
+            예시 장비 비교
+          </button>
+        </div>
+        {demo ? (
+          <Results key="example" {...example} />
+        ) : (
+          <>
+            <form
+              className="ml-gear-search"
+              onChange={() => {
                 setResult(undefined)
+                fail('')
               }}
-            />
-          </label>
-          <div className="form-grid">
-            <label>
-              비교 기간
-              <select
-                disabled={busy}
-                value={period}
-                onChange={(e) => {
-                  setPeriod(e.target.value)
-                  setResult(undefined)
-                }}
-              >
-                <option value="current">현재만</option>
-                <option value="date">특정 날짜와 비교</option>
-                <option value="week">최근 7일 · 매일</option>
-                <option value="month">최근 4주 · 매주</option>
-              </select>
-            </label>
-            {period === 'date' && (
+              onSubmit={(e) => {
+                e.preventDefault()
+                void search()
+              }}
+            >
               <label>
-                비교일 (한국 시간)
+                검색할 닉네임
                 <input
-                  type="date"
                   required
-                  max={koreaDate(1)}
+                  maxLength={40}
+                  value={name}
+                  autoComplete="off"
+                  placeholder="캐릭터 닉네임"
                   disabled={busy}
-                  value={day}
-                  onChange={(e) => {
-                    setDay(e.target.value)
-                    setResult(undefined)
-                  }}
+                  onChange={(e) => setName(e.target.value)}
                 />
               </label>
+              <label>
+                비교 기간
+                <select disabled={busy} value={period} onChange={(e) => setPeriod(e.target.value)}>
+                  <option value="current">현재만</option>
+                  <option value="date">특정 날짜와 비교</option>
+                  <option value="week">최근 7일 · 매일</option>
+                  <option value="month">최근 4주 · 매주</option>
+                </select>
+              </label>
+              {period === 'date' && (
+                <label>
+                  비교일 (한국 시간)
+                  <input
+                    type="date"
+                    required
+                    max={koreaDate(1)}
+                    disabled={busy}
+                    value={day}
+                    onChange={(e) => setDay(e.target.value)}
+                  />
+                </label>
+              )}
+              <button disabled={busy || !name.trim()} className="primary">
+                <Search />
+                {busy ? '조회 중…' : '장비 조회'}
+              </button>
+            </form>
+            {error && (
+              <p role="alert" className="error">
+                {error}
+              </p>
             )}
-          </div>
-          <button disabled={busy || !name.trim()} className="primary">
-            <Search />
-            {busy ? '조회 중…' : '장비 조회'}
-          </button>
-        </form>
-        {error && (
-          <p role="alert" className="error">
-            {error}
-          </p>
+            <div className="between ml-gear-assist">
+              <details>
+                <summary>처음 연결하는 방법</summary>
+                <p>
+                  메소장부 폴더의 <code>.env.local</code>에 발급받은 <code>NEXON_API_KEY</code>를 설정하고
+                  같은 PC에서 <code>npm run nexon</code>을 실행하세요. 종료는 Ctrl+C입니다.
+                </p>
+                <a href="https://openapi.nexon.com/ko/game/maplestory/" target="_blank" rel="noreferrer">
+                  넥슨 Open API ↗
+                </a>
+              </details>
+              <div className="row">
+                <small>PC 연결 필요 · 조회 전용</small>
+                <Help label="넥슨 조회 안내">
+                  조회할 때만 이 PC의 연결 프로그램을 통해 넥슨에 닉네임과 날짜를 보냅니다. 결과는 창을
+                  닫으면 사라집니다. 캐시 장비는 제외하며 최신 반영에 약 15분이 걸릴 수 있습니다. 전일
+                  정보는 한국 시간 오전 2시 이후 확인하세요.
+                </Help>
+              </div>
+            </div>
+            {result && <Results key="lookup" {...result} />}
+            <small className="muted">Data based on NEXON Open API</small>
+          </>
         )}
-        {result && <Results {...result} />}
-        <small className="muted">
-          Data based on NEXON Open API · 캐시 장비 제외 · 최신 반영에 약 15분이 걸릴 수 있습니다. 전일
-          정보는 한국 시간 오전 2시 이후 확인하세요.
-        </small>
       </div>
     </Modal>
   )
