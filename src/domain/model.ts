@@ -73,6 +73,7 @@ const transaction = obj({
   toCurrency: currency.optional(),
   toAmount: amount.optional(),
   decrease: z.boolean().optional(),
+  costLine: obj({ unitPrice: amount, quantity: amount }).optional(),
 })
 const session = obj({
   id,

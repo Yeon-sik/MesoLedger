@@ -118,6 +118,8 @@ function post(tx: Transaction, states: Map<string, ItemState>): LedgerEntry[] {
       if (item.characterId !== tx.characterId)
         throw new Error('거래 시점에 장비를 보유한 캐릭터를 선택하세요. 이전 이력을 확인해 주세요.')
       if (tx.type === 'enhance') {
+        // Only meso raises the meso cost basis. Each other wallet pays the actual charge once.
+        if (tx.currency !== 'MESO') return [outgoing]
         item.cost += amount
         return [{ ...outgoing, investment: amount, costDelta: amount }]
       }

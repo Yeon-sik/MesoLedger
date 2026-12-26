@@ -14,7 +14,7 @@ const currencies: Record<TxType, Currency[]> = {
   other: ['MESO'],
   sale: ['MESO'],
   purchase: ['MESO'],
-  enhance: ['MESO'],
+  enhance: ['MESO', 'MP', 'KRW'],
   discard: ['MESO'],
   itemTransfer: ['MESO'],
   expense: ['MESO', 'MP'],
@@ -46,6 +46,15 @@ function validateShape(t: Transaction) {
   }
   if (t.type !== 'adjustment')
     check(t.decrease === undefined, '잔액 조정에만 감소 여부를 지정할 수 있습니다.')
+  if (t.type === 'enhance' && t.currency !== 'MESO')
+    check(t.costLine, '메이플포인트와 원화 장비 비용에는 단가와 수량이 필요합니다.')
+  if (t.costLine) {
+    check(t.type === 'enhance', '장비 추가 비용에만 단가와 수량을 입력할 수 있습니다.')
+    check(
+      BigInt(t.costLine.unitPrice) * BigInt(t.costLine.quantity) === BigInt(t.amount),
+      '장비 추가 비용의 단가와 수량을 곱한 값이 거래 금액과 일치하지 않습니다.',
+    )
+  }
   const itemTx = ['purchase', 'sale', 'enhance', 'discard', 'itemTransfer'].includes(t.type)
   check(itemTx === !!t.itemId, '거래의 연결 장비가 올바르지 않습니다.')
   const transfer = ['transfer', 'accountTransfer', 'itemTransfer'].includes(t.type)
@@ -113,6 +122,8 @@ function validateTransactions(data: Data) {
       t.fee ?? '0',
       t.category.trim(),
       t.description.trim(),
+      t.costLine?.unitPrice,
+      t.costLine?.quantity,
     ])
     check(
       !signatures.has(key),
