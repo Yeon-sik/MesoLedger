@@ -1,0 +1,303 @@
+.equip-panel.panel {
+  display: grid;
+  grid-template-columns: minmax(320px, 428px) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(22px, 3vw, 44px);
+  padding: clamp(18px, 2vw, 30px);
+}
+.equip-board {
+  width: 100%;
+  max-width: 428px;
+  margin: 0 auto;
+  container-type: inline-size;
+  background: #ededed;
+  border-radius: 6px;
+  color: #444;
+  user-select: none;
+  font-family: Arial, sans-serif;
+  box-shadow: 0 6px 17px #0002;
+}
+/* The reference window is 328 x 309. Each slot is 42px on a 45px pitch. */
+.equip-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 11.28cqw;
+  padding: 0 2.44cqw;
+}
+.equip-head b {
+  font-size: 3.12cqw;
+  font-weight: 900;
+  text-shadow: 0 1px white;
+}
+.equip-switch {
+  position: relative;
+  width: 27.14cqw;
+  min-height: 0;
+  height: 6.4cqw;
+  border-radius: 4cqw;
+  background: linear-gradient(#616d79, #414b57);
+  box-shadow:
+    inset 0 1px 0 #9ca9b7,
+    0 1px 1px #242e3550;
+  border: 1px solid #374756;
+  padding: 0;
+  color: #fff;
+  font-size: max(11px, 3.2cqw);
+  font-weight: 800;
+  font-family: 'Pretendard Variable', sans-serif;
+}
+.equip-switch svg {
+  position: absolute;
+  right: 2.7cqw;
+  width: 3.6cqw;
+  height: 3.6cqw;
+  stroke-width: 4;
+}
+.equip-switch:disabled {
+  opacity: 0.72;
+}
+.equip-switch:hover:not(:disabled) {
+  background: linear-gradient(#7c8c9c, #495766);
+}
+.equip-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: repeat(6, 12.805cqw);
+  gap: 0.915cqw;
+  padding: 0 2.74cqw 1.52cqw 2.135cqw;
+}
+.equip-look {
+  position: relative;
+  grid-area: 1 / 3 / 5 / 6;
+  background: linear-gradient(#c9cfd6, #ececee 73%);
+  box-shadow: inset 0 -1px 1px #9fa8b0;
+  border-radius: 1.85cqw;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.equip-look img {
+  /* Nexon's 300px canvas includes transparent margins around the character. */
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: 227.27%;
+  max-width: none;
+  image-rendering: pixelated;
+}
+.equip-look small {
+  font:
+    600 12px 'Pretendard Variable',
+    sans-serif;
+}
+button.equip-slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  padding: 0;
+  border-radius: 1.2cqw;
+  background: linear-gradient(#9da4ac, #b9bec5);
+  box-shadow:
+    inset 0 1px 1px #747d89,
+    0 1px 0 white;
+  color: white;
+  font-size: 2.07cqw;
+  font-weight: 700;
+  line-height: 1;
+}
+.equip-slot:not([data-equipped='true']) > span {
+  position: absolute;
+  top: 1.12cqw;
+  left: 1.02cqw;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+  text-shadow: 0 1px 1px #434e5b;
+}
+.equip-slot[data-equipped='true'] {
+  background: linear-gradient(120deg, #c6c9cf, #b1b5bc);
+  box-shadow:
+    inset 0 0 0 1px var(--quality, transparent),
+    inset 0 0 1.1cqw #707884,
+    0 1px 0 white;
+}
+.equip-slot[data-grade] {
+  border-radius: 0;
+}
+.equip-slot[data-grade='레전드리'] {
+  --quality: #65ed00;
+}
+.equip-slot[data-grade='유니크'] {
+  --quality: #ffbf00;
+}
+.equip-slot[data-grade='에픽'] {
+  --quality: #a100ff;
+}
+.equip-slot[data-grade='레어'] {
+  --quality: #18aeff;
+}
+.equip-slot img,
+.equip-summary img {
+  width: 81%;
+  height: 81%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 1px 1px #1f232d50);
+}
+.equip-slot img {
+  position: absolute;
+  inset: 9.5%;
+}
+.equip-slot[aria-pressed='true']::after,
+.equip-slot:hover::after {
+  position: absolute;
+  inset: -1px;
+  content: '';
+  border: 2px solid #1477c0;
+  border-radius: 2px;
+  background: #ffffff15;
+  pointer-events: none;
+}
+.equip-slot:focus-visible {
+  outline: 2px solid #135ea1;
+  outline-offset: 0;
+}
+.equip-slot .equip-missing {
+  font-size: 2.8cqw;
+  color: #313742;
+}
+.equip-info {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  align-self: stretch;
+}
+.equip-info > .between:first-child {
+  flex-wrap: nowrap;
+}
+.equip-info h2 {
+  font-size: 1.2rem;
+}
+.equip-info .actions {
+  margin-top: auto;
+}
+.equip-info .row,
+.equip-info .actions {
+  gap: 8px;
+}
+.equip-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.equip-preview button,
+.equip-info .icon {
+  color: var(--purple);
+}
+.equip-roster {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 152px;
+  overflow: auto;
+}
+.equip-roster small,
+.equip-sync small,
+.equip-options dt {
+  color: var(--muted);
+}
+.equip-sync {
+  font-size: 0.93rem;
+  color: var(--positive);
+}
+.equip-focus {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  overflow-wrap: anywhere;
+}
+.equip-summary {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  min-height: 54px;
+}
+.equip-summary img {
+  width: 50px;
+  height: 50px;
+}
+.equip-summary small {
+  color: var(--muted);
+}
+.equip-summary strong {
+  color: var(--gold);
+}
+.equip-options {
+  font-size: 0.89rem;
+  line-height: 1.5;
+  margin: 16px 0 0;
+}
+.equip-options > div {
+  display: grid;
+  grid-template-columns: 78px 1fr;
+  gap: 8px;
+  padding-block: 4px;
+}
+.equip-options dd {
+  text-wrap: pretty;
+}
+.equip-error {
+  color: var(--negative);
+  font-size: 0.94rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .equip-loading {
+    animation: equip-refresh 1.6s linear infinite;
+  }
+  @keyframes equip-refresh {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+@media (max-width: 1100px) {
+  .equip-panel.panel {
+    grid-template-columns: minmax(310px, 0.95fr) minmax(0, 1fr);
+  }
+}
+@media (max-width: 740px) {
+  .equip-panel.panel {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+    gap: 18px;
+  }
+  .equip-info {
+    gap: 12px;
+    padding: 4px;
+  }
+  .equip-info .actions .primary {
+    flex: 1;
+  }
+  .equip-options > div {
+    grid-template-columns: 68px 1fr;
+  }
+}
+@media (max-width: 400px) {
+  .equip-panel.panel {
+    padding: 7px;
+  }
+  .equip-info {
+    padding: 4px 5px 8px;
+  }
+  .equip-info .row {
+    gap: 4px;
+  }
+  .equip-preview button {
+    padding-inline: 9px;
+  }
+}

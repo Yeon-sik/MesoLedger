@@ -3,7 +3,6 @@ import {
   ArrowRightLeft,
   CircleDollarSign,
   Pencil,
-  Plus,
   Sparkles,
   Trash2,
   History,
@@ -12,8 +11,6 @@ import {
   Search,
   BookOpen,
   ScanSearch,
-  LayoutGrid,
-  X,
 } from 'lucide-react'
 import { AmountField, type PageProps } from '../../components/shared'
 import { Help } from '../../components/Help'
@@ -21,20 +18,14 @@ import { appUrl } from '../../site'
 import { matchesSearch } from '../../domain/search'
 import { FirstCharacter } from './Characters'
 import { NexonEquipment } from './NexonEquipment'
-import { GearPicker, GearStage, GearIcon, IconSource } from './GearArt'
+import { GearStage, GearIcon, IconSource } from './GearArt'
+import { EquipmentWindow } from './EquipmentWindow'
+import { useBookScope } from '../../components/BookScope'
+import type { NexonProfile } from '../../providers/equipment'
 import './gear.css'
 import { now, uid, txLabels, type AssetValuation, type ItemAsset } from '../../domain/model'
 import { parseAmount } from '../../domain/money'
-import {
-  CharacterOptions,
-  dateInput,
-  dateValue,
-  displayDate,
-  EntryForm,
-  field,
-  Money,
-  type EditorProps,
-} from './controls'
+import { dateInput, dateValue, displayDate, EntryForm, field, Money, type EditorProps } from './controls'
 import { Paged } from './Pager'
 import { portfolio, eventDate, statusText, type Asset } from './portfolio'
 import type { Draft, Lookup } from './transactions'
@@ -305,24 +296,32 @@ export function Items(props: PageProps) {
   const [draft, open] = useState<Draft | null>(null)
   const [valuation, evaluate] = useState<ValuationDraft | null>(null)
   const [search, setSearch] = useState('')
-  const [character, setCharacter] = useState('')
+  const { accountId, characterId: character } = useBookScope()
+  const roster = data.characters.filter(
+    (c) => (!accountId || c.accountId === accountId) && (!character || c.id === character),
+  )
+  const owners = new Set(roster.map((c) => c.id))
+  const activeRoster = roster.filter((c) => !c.archived)
+  const active = activeRoster.length === 1 ? activeRoster[0] : undefined
   const [status, setStatus] = useState('')
   const [sort, setSort] = useState('recent')
   const [selection, select] = useState('')
-  const [picker, showPicker] = useState(false)
-  const [signup, setSignup] = useState<string | null>(null)
+  const [signup, setSignup] = useState<{ slot?: string; profile?: NexonProfile } | null>(null)
   const [compare, setCompare] = useState<'lookup' | 'demo' | null>(null)
   const { names, assets } = useMemo(() => portfolio(data), [data])
   const candidates = assets.filter(
     ({ item, state, owner }) =>
-      (!character || state.characterId === character) && matchesSearch(search, item.name, item.slot, owner),
+      owners.has(state.characterId) && matchesSearch(search, item.name, item.slot, owner),
   )
   const rows = candidates.filter((asset) => inStatus(asset, status))
   if (sort === 'cost') rows.sort((a, b) => Number(b.state.cost - a.state.cost))
   if (sort === 'recent')
     rows.sort((a, b) => eventDate(b.history.at(-1)!).localeCompare(eventDate(a.history.at(-1)!)))
   const current = rows.find((asset) => asset.item.id === selection) ?? rows[0]
-  const ownerId = current?.state.characterId ?? (character || data.settings.lastCharacterId)
+  const ownerId =
+    character ||
+    current?.state.characterId ||
+    roster.find((c) => c.id === data.settings.lastCharacterId)?.id
   const selectedButton = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     const selected = selectedButton.current
@@ -333,72 +332,49 @@ export function Items(props: PageProps) {
     if (tile.left < view.left || tile.right > view.right) container.scrollLeft += tile.left - view.left - 6
     if (tile.top < view.top || tile.bottom > view.bottom) container.scrollTop += tile.top - view.top - 6
   }, [current, sort, status, search, character])
-  const first = !data.characters.some((c) => !c.archived)
+  const first = !activeRoster.length
   function reset() {
-    setCharacter('')
     setSearch('')
     setStatus('')
     setSort('recent')
     select('')
   }
-  function register(slot: string) {
-    if (first) setSignup(slot)
+  function register(slot: string, itemName?: string) {
+    if (first) setSignup({ slot })
     else
       open({
         type: 'purchase',
         slot,
-        characterId: data.characters.find((c) => c.id === character && !c.archived)?.id,
+        itemName,
+        characterId: active?.id,
       })
   }
   const save: PageProps['save'] = async (next, message) => {
     const ok = await props.save(next, message)
     if (ok && next.items.length > data.items.length) {
       reset()
-      showPicker(false)
       select(next.items.at(-1)!.id)
     } else if (ok && current) select(current.item.id)
     return ok
   }
-  const noItems = !assets.length
+  const noItems = !assets.some((a) => owners.has(a.state.characterId))
   return (
     <div className="stack gear-page">
       <div className="between gear-title">
-        <h2>
-          {noItems ? (
-            '첫 장비 등록'
-          ) : (
-            <>
-              장비 목록 <span className="muted">{rows.length}개</span>
-            </>
-          )}
-        </h2>
-        <div className="actions">
-          <button onClick={() => setCompare('lookup')}>
-            <ScanSearch />
-            장비 변동 비교
-          </button>
-          {!noItems && (
-            <>
-              <button
-                className="icon"
-                aria-label="부위 선택 열기"
-                title="부위 선택"
-                aria-pressed={picker}
-                onClick={() => showPicker(!picker)}
-              >
-                {picker ? <X /> : <LayoutGrid />}
-              </button>
-              {!picker && (
-                <button className="primary" onClick={() => register('')}>
-                  <Plus />
-                  장비 등록
-                </button>
-              )}
-            </>
-          )}
-        </div>
+        <h2>장비창</h2>
+        <button onClick={() => setCompare('lookup')}>
+          <ScanSearch />
+          장비 변동 비교
+        </button>
       </div>
-      {(noItems || picker) && <GearPicker first={first} register={register} />}
+      <EquipmentWindow
+        key={JSON.stringify([accountId, character, active?.name, active?.world])}
+        character={active}
+        roster={activeRoster}
+        demo={data.profile.demo}
+        register={register}
+        addCharacter={(profile) => setSignup({ profile })}
+      />
       {noItems && (
         <div className="actions gear-examples">
           {!data.profile.demo && (
@@ -416,24 +392,19 @@ export function Items(props: PageProps) {
       {!noItems && (
         <>
           <div className="gear-filters">
+            <h2>
+              장비 목록 <span className="muted">{rows.length}개</span>
+            </h2>
             <div className="gear-search">
               <Search size={18} aria-hidden />
               <input
                 type="search"
                 aria-label="장비 검색"
                 value={search}
-                placeholder="장비명, 초성, 부위, 캐릭터"
                 onChange={(e) => setSearch(e.target.value)}
+                placeholder="장비명, 초성, 부위, 캐릭터"
               />
             </div>
-            <select
-              aria-label="소유 캐릭터"
-              value={character}
-              onChange={(e) => setCharacter(e.target.value)}
-            >
-              <option value="">전체 캐릭터</option>
-              <CharacterOptions data={data} />
-            </select>
             <select aria-label="장비 정렬" value={sort} onChange={(e) => setSort(e.target.value)}>
               <option value="recent">최근 변동순</option>
               <option value="cost">원가 높은 순</option>
@@ -499,7 +470,10 @@ export function Items(props: PageProps) {
         <FirstCharacter
           {...props}
           close={() => setSignup(null)}
-          afterSave={() => open({ type: 'purchase', slot: signup })}
+          profile={signup.profile}
+          afterSave={() => {
+            if (signup.slot !== undefined) open({ type: 'purchase', slot: signup.slot })
+          }}
         />
       )}
       {draft && <QuickTransaction {...props} save={save} draft={draft} close={() => open(null)} />}

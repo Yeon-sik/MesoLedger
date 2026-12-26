@@ -6,6 +6,7 @@ import { Modal } from '../../components/shared'
 import {
   changes,
   koreaDate,
+  optionText,
   requestNexon,
   resultSchema,
   type Gear,
@@ -108,8 +109,10 @@ function GearRow({ item, diff }: { item: Gear; diff?: Change }) {
               <dt>{key}</dt>
               <dd>
                 {changed
-                  ? (old?.fields[key] || '없음') + ' → ' + (next?.fields[key] || '없음')
-                  : fields[key]}
+                  ? (optionText(key, old?.fields[key]) || '없음') +
+                    ' → ' +
+                    (optionText(key, next?.fields[key]) || '없음')
+                  : optionText(key, fields[key])}
               </dd>
             </div>
           )

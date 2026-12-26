@@ -65,10 +65,13 @@ const aliases = new Map([
 const defaults = new Map([...picker, ...otherSlots].map((entry) => [normalize(entry[0]), entry]))
 const items = new Map([...picker, ...otherSlots, ...variants].map((entry) => [normalize(entry[1]), entry]))
 
+export function liveIcon(icon?: string | null) {
+  if (icon?.startsWith(iconBase) && /^[A-Z]{8,16}$/.test(icon.slice(iconBase.length))) return icon
+}
+
 export function itemIcon(slot: string, name = '', fromApi?: string | null) {
-  if (fromApi?.startsWith(iconBase) && /^[A-Z]{8,16}$/.test(fromApi.slice(iconBase.length))) {
-    return { src: fromApi, label: name }
-  }
+  const src = liveIcon(fromApi)
+  if (src) return { src, label: name }
   const key = normalize(slot).replace(/\d+$/, '')
   const canonical = aliases.get(key) ?? key
   const exact = items.get(normalize(name))

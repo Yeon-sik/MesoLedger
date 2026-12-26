@@ -29,7 +29,7 @@ for (const file of files.filter((f) => /\.(?:m?js|html|css)$/i.test(f))) {
         "'sha256-" + createHash('sha256').update(script.replace(/\r\n?/g, '\n')).digest('base64') + "'",
     )
     const policy =
-      "default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; connect-src 'self' http://127.0.0.1:4397/equipment; img-src 'self' data: https://open.api.nexon.com/static/maplestory/item/icon/; style-src 'self' 'unsafe-inline'; script-src 'self' " +
+      "default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; connect-src 'self' http://127.0.0.1:4397/equipment; img-src 'self' data: https://open.api.nexon.com/static/maplestory/item/icon/ https://open.api.nexon.com/static/maplestory/character/look/; style-src 'self' 'unsafe-inline'; script-src 'self' " +
       hashes.join(' ')
     writeFileSync(
       file,

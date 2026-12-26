@@ -9,14 +9,14 @@ test('첫 장비 선택에서 캐릭터 등록과 구매까지 이어지고 금�
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto('app/items/')
   const dialog = page.getByRole('dialog')
-  await button(page, '반지').click()
-  await expect(button(page, '반지')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, '반지1').click()
+  await expect(button(page, '반지1')).toHaveAttribute('aria-pressed', 'true')
   await button(page, '캐릭터 등록 후 계속').click()
   await dialog.getByLabel('닉네임').fill('단풍이')
   await dialog.getByLabel('직업').fill('비숍')
   await dialog.getByLabel('월드').fill('루나')
   await button(page, '캐릭터 저장').click()
-  await expect(dialog.getByLabel('장비 부위', { exact: true })).toHaveValue('반지')
+  await expect(dialog.getByLabel('장비 부위', { exact: true })).toHaveValue('반지1')
   await dialog.getByLabel('아이템명').fill('별빛 반지')
   await button(page, '+10억').click()
   await button(page, '+1000만').click()
@@ -62,17 +62,20 @@ test('초성 검색, 미평가 필터, 직접 평가일과 매각 손익 미리�
 
 test('장비 미리보기는 포인터와 모션 설정을 따르고 메뉴 찾기로 주차를 이동한다', async ({ page }) => {
   await page.goto('app/items/')
+  await expect(page.locator('.equip-slot')).toHaveCount(25)
+  await expect(page.locator('.equip-board img')).toHaveCount(0)
+  await button(page, '보조무기').click()
+  await expect(button(page, '보조무기')).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('link', { name: '데모 장비 장부' }).click()
+  await expect(page.getByRole('article')).toBeVisible()
   const scene = page.locator('.gear-scene')
   await scene.hover({ position: { x: 40, y: 40 } })
   await expect.poll(() => scene.evaluate((el) => el.style.getPropertyValue('--yaw'))).not.toBe('')
-  await button(page, '다음 부위').click()
-  await expect(button(page, '보조무기')).toHaveAttribute('aria-pressed', 'true')
+  await page.mouse.move(0, 0)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await scene.hover({ position: { x: 40, y: 40 } })
   await expect(page.locator('.gear-object .gear-icon')).toHaveCSS('animation-name', 'none')
   expect(await scene.evaluate((el) => el.style.getPropertyValue('--yaw'))).toBe('')
-  await page.getByRole('link', { name: '데모 장비 장부' }).click()
-  await expect(page.getByRole('article')).toBeVisible()
   await page.keyboard.press('Control+k')
   const search = page.getByRole('combobox', { name: '메뉴 검색' })
   await search.fill('ㄷㅅㅂㄷ')
@@ -97,13 +100,11 @@ test('여러 페이지 장비에서 평가 후 정렬이 바뀌어도 선택한 
     data.transactions.push({ ...purchase, id: uid(), itemId })
   }
   await page.goto('app/settings/')
-  await page
-    .getByLabel('JSON 복원')
-    .setInputFiles({
-      name: 'items.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(exportBackup(data)),
-    })
+  await page.getByLabel('JSON 복원').setInputFiles({
+    name: 'items.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(exportBackup(data)),
+  })
   await button(page, '교체하여 복원').click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.goto('app/items/')

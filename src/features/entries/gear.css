@@ -5,63 +5,6 @@
 .gear-page .gear-title h2 {
   font-size: 1.18rem;
 }
-.gear-picker.panel {
-  display: grid;
-  grid-template-columns: 1.25fr 1fr;
-  gap: 0;
-  padding: 0;
-  overflow: hidden;
-  border-radius: 22px;
-}
-.gear-catalog {
-  display: flex;
-  flex-direction: column;
-  padding: clamp(18px, 2.4vw, 40px);
-  gap: clamp(16px, 2vw, 30px);
-}
-.gear-catalog .row {
-  gap: 4px;
-}
-button.gear-text {
-  padding: 0;
-  background: transparent;
-  color: var(--purple);
-  border: none;
-  gap: 2px;
-  font-size: 0.88rem;
-}
-button.gear-text:hover {
-  text-decoration: underline;
-}
-.gear-text svg {
-  width: 15px;
-}
-.gear-slots {
-  flex: 1;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-template-rows: repeat(3, minmax(0, 1fr));
-  gap: clamp(8px, 1vw, 16px);
-}
-.gear-slots button {
-  display: flex;
-  position: relative;
-  flex-direction: column;
-  padding: 12px 4px 10px;
-  gap: 8px;
-  border-radius: 14px;
-  font-size: 0.9rem;
-  background: color-mix(in srgb, var(--raised) 64%, var(--surface));
-  color: var(--muted);
-}
-.gear-slots button > svg {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  height: 15px;
-  width: 15px;
-  stroke-width: 3;
-}
 .gear-icon {
   display: block;
   aspect-ratio: 1;
@@ -80,9 +23,6 @@ button.gear-text:hover {
   font-size: 0.75rem;
   color: var(--muted);
   overflow: hidden;
-}
-.gear-slots .gear-fallback {
-  visibility: hidden;
 }
 .gear-scene .gear-icon.gear-fallback {
   color: white;
@@ -103,30 +43,19 @@ button.gear-text:hover {
 .gear-swap .gear-icon {
   width: 32px;
 }
-.gear-slots button[aria-pressed='true'],
-.gear-list button[aria-pressed='true'],
-.gear-title button[aria-pressed='true'] {
+.gear-list button[aria-pressed='true'] {
   border-color: var(--gold);
   background: color-mix(in srgb, var(--gold) 9%, var(--surface));
   color: var(--gold);
   box-shadow: inset 0 0 0 1px var(--gold);
 }
-.gear-slots button:hover,
 .gear-list button:hover {
   background-color: color-mix(in srgb, var(--raised), var(--purple) 10%);
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .gear-slots button:hover .gear-icon,
   .gear-list button:hover .gear-icon {
     transform: translateY(-3px) rotate(-6deg) scale(1.08);
   }
-}
-.gear-display {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  background: #101730;
-  position: relative;
-  color: #fff;
 }
 .gear-scene {
   position: relative;
@@ -193,38 +122,6 @@ button.gear-text:hover {
     transform: translateZ(0) rotateY(-60deg) scale(0.74);
   }
 }
-.gear-caption {
-  padding: 12px 20px 22px;
-  background: linear-gradient(transparent, #101730 26%);
-  margin-top: -25px;
-  position: relative;
-  display: flex;
-  align-items: center;
-  flex-direction: column;
-  gap: 12px;
-}
-.gear-caption .primary {
-  width: min(100%, 280px);
-  min-height: 46px;
-}
-.gear-cycle {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.gear-cycle strong {
-  width: 105px;
-  text-align: center;
-  font-size: 1.25rem;
-}
-.gear-cycle .icon {
-  color: #fff;
-  border-color: transparent;
-  border-radius: 50%;
-}
-.gear-cycle .icon:hover {
-  background: #ffffff1c;
-}
 .gear-examples.actions {
   justify-content: center;
   gap: 16px;
@@ -247,8 +144,13 @@ button.gear-text:hover {
 }
 .gear-filters {
   display: grid;
-  grid-template-columns: 1.7fr minmax(0, 1fr) minmax(145px, 0.6fr);
+  align-items: center;
+  grid-template-columns: 1fr minmax(190px, 320px) minmax(145px, 174px);
   gap: 10px;
+  margin-top: 10px;
+}
+.gear-filters h2 {
+  font-size: 1.18rem;
 }
 .gear-search {
   position: relative;
@@ -408,13 +310,6 @@ button.gear-text:hover {
   border: 0;
 }
 @media (max-width: 1150px) {
-  .gear-catalog {
-    padding: 18px;
-    gap: 12px;
-  }
-  .gear-slots {
-    gap: 8px;
-  }
   .gear-browser {
     gap: 12px;
   }
@@ -432,40 +327,6 @@ button.gear-text:hover {
   }
 }
 @media (max-width: 760px) {
-  .gear-picker.panel {
-    grid-template-columns: 1fr;
-    border-radius: 15px;
-  }
-  .gear-display {
-    grid-template-columns: 52% 1fr;
-    grid-template-rows: auto;
-  }
-  .gear-scene {
-    min-height: 0;
-    aspect-ratio: 1.12;
-  }
-  .gear-caption {
-    justify-content: center;
-    gap: 4px;
-    padding: 6px 10px;
-    margin: 0;
-    background: none;
-  }
-  .gear-caption .primary {
-    font-size: 0.88rem;
-    padding-inline: 5px;
-  }
-  .gear-cycle {
-    gap: 2px;
-  }
-  .gear-cycle strong {
-    font-size: 1rem;
-    width: 64px;
-  }
-  .gear-cycle .icon {
-    min-height: 38px;
-    padding: 0;
-  }
   .gear-browser {
     grid-template-columns: 1fr;
   }
@@ -483,10 +344,10 @@ button.gear-text:hover {
     width: 100%;
   }
   .gear-filters {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) 128px;
   }
-  .gear-search {
-    grid-column: span 2;
+  .gear-filters h2 {
+    grid-column: 1/-1;
   }
   .gear-facets {
     justify-content: space-between;
@@ -503,33 +364,6 @@ button.gear-text:hover {
 @media (max-width: 540px) {
   .gear-title h2 {
     font-size: 1rem;
-  }
-  .gear-title .actions:has(.icon) {
-    width: 100%;
-  }
-  .gear-title .actions:has(.icon) > :not(.icon) {
-    flex: auto;
-  }
-  .gear-catalog {
-    padding: 10px 12px 15px;
-    gap: 8px;
-  }
-  .gear-catalog h2 {
-    font-size: 1rem;
-  }
-  .gear-slots button {
-    padding: 9px 3px 7px;
-    gap: 5px;
-    font-size: 0.81rem;
-    border-radius: 10px;
-  }
-  .gear-slots button > svg {
-    width: 12px;
-    top: 3px;
-    right: 3px;
-  }
-  .gear-caption .primary svg {
-    display: none;
   }
   .gear-examples.actions {
     gap: 5px;
@@ -567,19 +401,6 @@ button.gear-text:hover {
   }
 }
 @media (max-width: 365px) {
-  .gear-caption {
-    padding: 4px;
-  }
-  .gear-cycle .icon {
-    min-height: 31px;
-  }
-  .gear-cycle strong {
-    width: 55px;
-    font-size: 0.87rem;
-  }
-  .gear-caption .primary {
-    font-size: 0.78rem;
-  }
   .gear-facets button {
     font-size: 0.76rem;
     gap: 3px;
