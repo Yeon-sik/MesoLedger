@@ -64,6 +64,8 @@ test('장비창은 25개 고정 칸에 실착 아이템만 넣고 치장과 구�
   await expect(modal.getByLabel('닉네임')).toHaveValue('봄단풍')
   await modal.getByLabel('계정 이름').fill('주계정')
   await button(page, '캐릭터 저장').click()
+  await expect(modal).toBeHidden()
+  await expect(button(page, '장비 등록')).toBeEnabled()
   await expect(board).toContainText(staff.name)
   await expect(page.getByRole('article')).toHaveCount(0)
   await button(page, '장비 등록').click()

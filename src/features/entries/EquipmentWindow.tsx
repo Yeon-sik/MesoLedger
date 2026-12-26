@@ -192,6 +192,7 @@ export function EquipmentWindow({ character, roster, demo, register, addCharacte
                 key={id}
                 type="button"
                 className="equip-slot"
+                disabled={busy && !!character}
                 style={{ gridColumn: column, gridRow: row }}
                 data-grade={gear?.grade || undefined}
                 data-equipped={!!gear}
@@ -341,6 +342,7 @@ export function EquipmentWindow({ character, roster, demo, register, addCharacte
           ) : (
             <button
               className="primary"
+              disabled={busy && !!character}
               onClick={() => {
                 tooltip.close()
                 register(actualSlot, selected)
