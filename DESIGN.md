@@ -11,6 +11,9 @@ colors:
   negative: '#ff8e9e'
   text: '#f7f7fc'
   muted: '#b5b7ce'
+  stage: '#101730'
+  sky: '#132b60'
+  on-illustration: '#ffffff'
 ---
 
 ## Overview
@@ -32,6 +35,10 @@ colors:
 ## Components
 
 주요 버튼과 링크에 구체적인 행동을 적는다. 장비별 상태, 미평가, 현금과 메소를 구분한다. 모달은 기본 dialog의 초점 제한과 Escape를 사용한다. 새 기록은 N 키로 연다.
+
+장비 부위는 프로젝트 전용 픽셀 그림 `src/assets/gear.png`와 부위 이름을 같이 쓴다. `pedestal.png` 위에서 포인터 방향에 맞춰 장비만 기울인다. 금액과 조작 버튼은 고정하며 동작 줄이기를 적용한다. 배경 속 빛과 하늘은 밝은 테마에서도 고유 색을 유지한다.
+
+복잡한 기준은 항목 옆 물음표에 담는다. 저장·삭제 결과와 복구할 수 없는 동작의 경고는 화면이나 확인창에서 바로 보여 준다. 메뉴 찾기는 Ctrl+K 또는 ⌘K, 초성 입력과 방향키를 지원한다.
 
 ## Do's and Don'ts
 
