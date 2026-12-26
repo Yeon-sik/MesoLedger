@@ -21,7 +21,9 @@ import { NexonEquipment } from './NexonEquipment'
 import { GearStage, GearIcon, IconSource } from './GearArt'
 import { EquipmentWindow } from './EquipmentWindow'
 import { useBookScope } from '../../components/BookScope'
-import type { NexonProfile } from '../../providers/equipment'
+import type { Gear, NexonProfile } from '../../providers/equipment'
+import { EquipmentCostDialog, type CostDraft } from './EquipmentCostDialog'
+import { ExpenseBreakdown } from './ExpenseBreakdown'
 import './gear.css'
 import { now, uid, txLabels, type AssetValuation, type ItemAsset } from '../../domain/model'
 import { parseAmount } from '../../domain/money'
@@ -79,14 +81,18 @@ function ValuationEditor({ item, edit, ...props }: EditorProps & ValuationDraft)
 
 function AssetCard({
   asset,
+  equipped,
   names,
   open,
+  addCosts,
   evaluate,
   ...props
 }: PageProps & {
   asset: Asset
+  equipped?: Gear
   names: Lookup
   open: (draft: Draft) => void
+  addCosts: (draft: CostDraft) => void
   evaluate: (draft: ValuationDraft) => void
 }) {
   const { data, save } = props
@@ -106,7 +112,7 @@ function AssetCard({
   return (
     <article className="panel stack gear-card">
       <div className="gear-card-head">
-        <GearStage slot={item.slot} name={item.name} />
+        <GearStage slot={item.slot} name={item.name} icon={equipped?.icon} />
         <div>
           <div className="row">
             <small className="muted">{item.slot}</small>
@@ -161,7 +167,7 @@ function AssetCard({
             구매 <Money data={data} value={purchase.amount} />
           </span>
           <span>
-            강화 <Money data={data} value={additions} />
+            추가 비용 <Money data={data} value={additions} />
           </span>
         </div>
         {state.cost > 0n && (
@@ -169,6 +175,7 @@ function AssetCard({
             <span style={{ width: Number((BigInt(purchase.amount) * 10000n) / state.cost) / 100 + '%' }} />
           </div>
         )}
+        <ExpenseBreakdown asset={asset} data={data} />
         {sale && (
           <div className="between">
             <span>
@@ -188,9 +195,9 @@ function AssetCard({
         <div className="actions gear-actions">
           {held && !archived && (
             <>
-              <button onClick={() => open({ ...target, type: 'enhance' })}>
+              <button onClick={() => addCosts({ ...target, gear: equipped })}>
                 <Sparkles size={15} />
-                강화
+                비용 추가
               </button>
               <button onClick={() => evaluate({ item })}>
                 <Tags />
@@ -294,6 +301,7 @@ function inStatus({ state }: Asset, status: string) {
 export function Items(props: PageProps) {
   const { data } = props
   const [draft, open] = useState<Draft | null>(null)
+  const [costDraft, addCosts] = useState<CostDraft | null>(null)
   const [valuation, evaluate] = useState<ValuationDraft | null>(null)
   const [search, setSearch] = useState('')
   const { accountId, characterId: character } = useBookScope()
@@ -303,6 +311,12 @@ export function Items(props: PageProps) {
   const owners = new Set(roster.map((c) => c.id))
   const activeRoster = roster.filter((c) => !c.archived)
   const active = activeRoster.length === 1 ? activeRoster[0] : undefined
+  const [liveItems, setLiveItems] = useState<Gear[]>([])
+  // Match only the live visual, never auto-link a purchase or save a character snapshot.
+  function equipped({ item, state }: Asset) {
+    if (state.status !== 'held' || state.characterId !== active?.id) return
+    return liveItems.find((g) => g.slot === item.slot && g.name === item.name)
+  }
   const [status, setStatus] = useState('')
   const [sort, setSort] = useState('recent')
   const [selection, select] = useState('')
@@ -339,22 +353,40 @@ export function Items(props: PageProps) {
     setSort('recent')
     select('')
   }
-  function register(slot: string, itemName?: string) {
+  function register(slot: string, gear?: Gear) {
     if (first) setSignup({ slot })
     else
-      open({
-        type: 'purchase',
+      addCosts({
         slot,
-        itemName,
+        gear,
         characterId: active?.id,
+        matches: gear
+          ? assets
+              .filter(
+                (a) =>
+                  a.state.status === 'held' &&
+                  a.state.characterId === active?.id &&
+                  a.item.slot === slot &&
+                  a.item.name === gear.name,
+              )
+              .map((a) => ({ id: a.item.id, acquired: displayDate(a.purchase.occurredAt) }))
+          : undefined,
       })
   }
   const save: PageProps['save'] = async (next, message) => {
     const ok = await props.save(next, message)
-    if (ok && next.items.length > data.items.length) {
+    if (!ok) return false
+    const chargedItem =
+      costDraft && next.transactions.length > data.transactions.length
+        ? next.transactions.at(-1)?.itemId
+        : undefined
+    if (next.items.length > data.items.length) {
       reset()
       select(next.items.at(-1)!.id)
-    } else if (ok && current) select(current.item.id)
+    } else if (chargedItem) {
+      if (!rows.some((a) => a.item.id === chargedItem)) reset()
+      select(chargedItem)
+    } else if (current) select(current.item.id)
     return ok
   }
   const noItems = !assets.some((a) => owners.has(a.state.characterId))
@@ -373,6 +405,7 @@ export function Items(props: PageProps) {
         roster={activeRoster}
         demo={data.profile.demo}
         register={register}
+        onEquipment={setLiveItems}
         addCharacter={(profile) => setSignup({ profile })}
       />
       {noItems && (
@@ -437,7 +470,11 @@ export function Items(props: PageProps) {
                         aria-pressed={asset === current}
                         onClick={() => select(asset.item.id)}
                       >
-                        <GearIcon slot={asset.item.slot} name={asset.item.name} />
+                        <GearIcon
+                          slot={asset.item.slot}
+                          name={asset.item.name}
+                          icon={equipped(asset)?.icon}
+                        />
                         <span>
                           <strong>{asset.item.name}</strong>
                           <small>
@@ -454,9 +491,11 @@ export function Items(props: PageProps) {
                     {...props}
                     save={save}
                     asset={current}
+                    equipped={equipped(current)}
                     key={current.item.id}
                     names={names}
                     open={open}
+                    addCosts={addCosts}
                     evaluate={evaluate}
                   />
                 </div>
@@ -472,11 +511,14 @@ export function Items(props: PageProps) {
           close={() => setSignup(null)}
           profile={signup.profile}
           afterSave={() => {
-            if (signup.slot !== undefined) open({ type: 'purchase', slot: signup.slot })
+            if (signup.slot !== undefined) addCosts({ slot: signup.slot })
           }}
         />
       )}
       {draft && <QuickTransaction {...props} save={save} draft={draft} close={() => open(null)} />}
+      {costDraft && (
+        <EquipmentCostDialog {...props} save={save} draft={costDraft} close={() => addCosts(null)} />
+      )}
       {valuation && <ValuationEditor {...props} save={save} {...valuation} close={() => evaluate(null)} />}
       {compare && (
         <NexonEquipment

@@ -1,0 +1,28 @@
+.gear-expenses {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.8rem 1.5rem;
+  font-size: 0.87rem;
+}
+.gear-expenses dl,
+.gear-expenses dd {
+  margin: 0;
+}
+.gear-expenses dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(65%);
+  align-items: baseline;
+  gap: 0.6rem;
+  padding-block: 0.15rem;
+  color: var(--muted);
+}
+.gear-expenses dl > div:first-child {
+  color: var(--text);
+  font-weight: 680;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 0.3rem;
+}
+.gear-expenses dd {
+  text-align: right;
+}

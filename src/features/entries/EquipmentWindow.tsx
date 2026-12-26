@@ -5,7 +5,9 @@ import { useBookScope } from '../../components/BookScope'
 import type { Character } from '../../domain/model'
 import { requestNexon, resultSchema, type Gear, type NexonProfile } from '../../providers/equipment'
 import { avatarSource, boardSlots, groupEquipment } from '../../providers/equipmentWindow'
-import { liveIcon } from '../../providers/itemIcons'
+import { Modal } from '../../components/shared'
+import { EquippedImage, GearTooltip } from './GearTooltip'
+import { useSlotTooltip } from './SlotTooltip'
 import { optionText } from '../../providers/equipment'
 import './equipment-window.css'
 
@@ -14,24 +16,9 @@ type Props = {
   character?: Character
   roster: Character[]
   demo: boolean
-  register: (slot: string, itemName?: string) => void
+  register: (slot: string, item?: Gear) => void
+  onEquipment: (equipment: Gear[]) => void
   addCharacter: (profile: NexonProfile) => void
-}
-
-function EquippedImage({ item }: { item: Gear }) {
-  const [failed, setFailed] = useState('')
-  const url = liveIcon(item.icon)
-  return url && url !== failed ? (
-    <img
-      src={url}
-      draggable={false}
-      alt={item.name}
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(url)}
-    />
-  ) : (
-    <span className="equip-missing">{item.name.slice(0, 3)}</span>
-  )
 }
 
 function GearDetails({ item }: { item: Gear }) {
@@ -66,8 +53,10 @@ function GearDetails({ item }: { item: Gear }) {
   )
 }
 
-export function EquipmentWindow({ character, roster, demo, register, addCharacter }: Props) {
+export function EquipmentWindow({ character, roster, demo, register, addCharacter, onEquipment }: Props) {
   const scope = useBookScope()
+  const tooltip = useSlotTooltip()
+  const [inspectGear, setInspectGear] = useState<Gear>()
   const [slot, setSlot] = useState('무기')
   const [cashMode, setCashMode] = useState(false)
   const [input, setInput] = useState('')
@@ -78,6 +67,7 @@ export function EquipmentWindow({ character, roster, demo, register, addCharacte
   const [imageError, setImageError] = useState('')
   const name = demo ? '' : (character?.name ?? preview)
   const world = character?.world
+  const ownerId = character?.id
   const busy = !!name && !snapshot && !error
   const first = !roster.length
   const picker = !character && !first
@@ -100,6 +90,14 @@ export function EquipmentWindow({ character, roster, demo, register, addCharacte
           ...parsed.data,
           time: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }),
         })
+        if (ownerId) {
+          const { frames, cash, android } = parsed.data
+          onEquipment([
+            ...(frames[0].items ?? []),
+            ...(cash ?? []),
+            ...(android ? [{ ...android, slot: '안드로이드', fields: {} }] : []),
+          ])
+        }
       } catch (e) {
         if (!cancel.signal.aborted)
           setError(
@@ -111,10 +109,13 @@ export function EquipmentWindow({ character, roster, demo, register, addCharacte
     return () => {
       window.clearTimeout(timer)
       cancel.abort()
+      if (ownerId) onEquipment([])
     }
-  }, [name, world, refresh])
+  }, [name, world, refresh, ownerId, onEquipment])
 
   function reload() {
+    tooltip.close()
+    setInspectGear(undefined)
     setError('')
     setSnapshot(undefined)
     setImageError('')
@@ -160,6 +161,16 @@ export function EquipmentWindow({ character, roster, demo, register, addCharacte
           aria-busy={busy}
         >
           <div className="equip-look">
+            {profile && (
+              <div className="equip-character">
+                <strong>{profile.name}</strong>
+                <span>
+                  {[profile.level && 'Lv. ' + profile.level, profile.world, profile.job]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </div>
+            )}
             {avatar && imageError !== avatar && (
               <img
                 src={avatar}
@@ -186,8 +197,26 @@ export function EquipmentWindow({ character, roster, demo, register, addCharacte
                 data-equipped={!!gear}
                 aria-label={id}
                 aria-pressed={slot === id}
-                title={gear ? id + ' · ' + gear.name : unknown ? '안드로이드 조회 불가' : id}
-                onClick={() => setSlot(id)}
+                title={gear ? undefined : unknown ? '안드로이드 조회 불가' : id}
+                aria-describedby={gear && tooltip.item === gear ? tooltip.id : undefined}
+                onPointerEnter={(event) => {
+                  if (event.pointerType !== 'touch') tooltip.show(event.currentTarget, gear)
+                }}
+                onPointerLeave={tooltip.leave}
+                onFocus={(event) => {
+                  if (event.currentTarget.matches(':focus-visible')) tooltip.show(event.currentTarget, gear)
+                }}
+                onBlur={tooltip.close}
+                onClick={(event) => {
+                  tooltip.close()
+                  setSlot(id)
+                  if (
+                    gear &&
+                    (('pointerType' in event.nativeEvent && event.nativeEvent.pointerType === 'touch') ||
+                      window.matchMedia('(pointer:coarse)').matches)
+                  )
+                    setInspectGear(gear)
+                }}
               >
                 {gear ? (
                   <EquippedImage item={gear} />
@@ -202,13 +231,7 @@ export function EquipmentWindow({ character, roster, demo, register, addCharacte
       <div className="equip-info">
         <div className="between">
           <div className="row">
-            <h2>{profile?.name ?? (picker ? '캐릭터 선택' : '착용 장비')}</h2>
-            {profile && (
-              <small className="muted">
-                {profile.level ? 'Lv. ' + profile.level + ' · ' : ''}
-                {profile.world} · {profile.job}
-              </small>
-            )}
+            <h2>{picker ? '캐릭터 선택' : cashMode ? '치장 장비' : '착용 장비'}</h2>
             <Help label="착용 장비">
               캐릭터를 선택하면 PC 연결 프로그램이 닉네임으로 현재 장비와 치장을 불러옵니다. 새로고침하면
               다시 조회합니다. 장비 등록을 누르고 구매를 저장해야 장부에 기록됩니다. 연결 명령은 npm run
@@ -316,7 +339,13 @@ export function EquipmentWindow({ character, roster, demo, register, addCharacte
               <UserRoundPlus />이 캐릭터 등록
             </button>
           ) : (
-            <button className="primary" onClick={() => register(actualSlot, selected?.name)}>
+            <button
+              className="primary"
+              onClick={() => {
+                tooltip.close()
+                register(actualSlot, selected)
+              }}
+            >
               {first ? (
                 <>
                   <UserRoundPlus />
@@ -331,8 +360,29 @@ export function EquipmentWindow({ character, roster, demo, register, addCharacte
             </button>
           )}
           {!first && <button onClick={() => register('')}>직접 입력</button>}
+          {selected && <button onClick={() => setInspectGear(selected)}>상세 보기</button>}
         </div>
       </div>
+      {tooltip.popup}
+      {inspectGear && (
+        <Modal title="장비 정보" readOnly close={() => setInspectGear(undefined)}>
+          <div className="tip-mobile">
+            <GearTooltip item={inspectGear} />
+          </div>
+          {!first && (
+            <button
+              className="primary"
+              onClick={() => {
+                setInspectGear(undefined)
+                register(inspectGear.slot, inspectGear)
+              }}
+            >
+              <Plus />
+              장비 등록
+            </button>
+          )}
+        </Modal>
+      )}
     </section>
   )
 }

@@ -80,12 +80,37 @@
 .equip-look img {
   /* Nexon's 300px canvas includes transparent margins around the character. */
   position: absolute;
-  top: 50%;
+  top: 58%;
   left: 50%;
   translate: -50% -50%;
   width: 227.27%;
   max-width: none;
   image-rendering: pixelated;
+}
+.equip-character {
+  position: absolute;
+  inset: 2.65cqw 1cqw auto;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 0.6cqw;
+  text-align: center;
+  font:
+    620 clamp(10px, 3.1cqw, 13px)/1.28 'Pretendard Variable',
+    sans-serif;
+  color: #404958;
+  text-shadow: 0 1px 0 #ffffffa6;
+}
+.equip-character strong {
+  font-size: clamp(13px, 4.15cqw, 18px);
+  color: #222b38;
+  font-weight: 810;
+}
+.equip-character :is(strong, span) {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .equip-look small {
   font:

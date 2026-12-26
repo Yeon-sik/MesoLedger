@@ -43,7 +43,7 @@ function tilt(event: PointerEvent<HTMLDivElement>) {
   el.style.setProperty('--yaw', x * 28 + 'deg')
 }
 
-export function GearStage({ slot, name }: IconProps) {
+export function GearStage({ slot, name, icon }: IconProps) {
   return (
     <div
       className="gear-scene"
@@ -57,7 +57,7 @@ export function GearStage({ slot, name }: IconProps) {
       <div className="gear-scene-depth">
         <div className="gear-glow" />
         <div className="gear-object" key={slot}>
-          <GearIcon slot={slot} name={name} />
+          <GearIcon slot={slot} name={name} icon={icon} />
         </div>
       </div>
     </div>
