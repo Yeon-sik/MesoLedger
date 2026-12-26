@@ -8,6 +8,7 @@ const input = z.strictObject({
   name: z.string().trim().min(1).max(40),
   dates: z.array(z.iso.date()).max(7),
   profileOnly: z.boolean().optional(),
+  equipmentWindow: z.boolean().optional(),
 })
 const identity = z.object({ ocid: z.string().min(1) })
 const profile = z.object({
@@ -15,6 +16,7 @@ const profile = z.object({
   world_name: z.string(),
   character_class: z.string(),
   character_level: z.number(),
+  character_image: z.string().nullish(),
 })
 const equipment = z.object({
   preset_no: z.number().int().nullish(),
@@ -42,9 +44,46 @@ const equipment = z.object({
     )
     .max(100),
 })
+const cashItems = z
+  .array(
+    z.object({
+      cash_item_equipment_slot: z.string().min(1),
+      cash_item_equipment_part: z.string().nullish(),
+      cash_item_name: z.string().min(1),
+      cash_item_icon: z.string().nullish(),
+    }),
+  )
+  .max(100)
+const cashEquipment = z
+  .object({
+    character_look_mode: z.string().nullish(),
+    cash_item_equipment_base: cashItems.nullish(),
+    additional_cash_item_equipment_base: cashItems.nullish(),
+  })
+  .transform((data) => {
+    // Beta and Dress-Up use the alternate base. Presets may contain unworn items.
+    const items =
+      data.character_look_mode === '1'
+        ? data.additional_cash_item_equipment_base
+        : data.cash_item_equipment_base
+    return items?.map((item) => ({
+      slot: item.cash_item_equipment_slot,
+      name: item.cash_item_name,
+      icon: item.cash_item_icon,
+      fields: item.cash_item_equipment_part ? { 부위: item.cash_item_equipment_part } : {},
+    }))
+  })
+const androidEquipment = z.union([
+  z.object({ android_name: z.null(), android_icon: z.null() }).transform(() => null),
+  z
+    .object({ android_name: z.string().min(1), android_icon: z.string().min(1) })
+    .transform(({ android_name, android_icon }) => ({ name: android_name, icon: android_icon })),
+])
 class ApiError extends Error {}
 export async function lookup(body, key, request = fetch, signal) {
-  const { name, dates, profileOnly } = input.parse(body)
+  const { name, dates, profileOnly, equipmentWindow } = input.parse(body)
+  if (equipmentWindow && (profileOnly || dates.length))
+    throw new ApiError('현재 장비 창은 기본 정보 전용 조회나 날짜 비교와 함께 요청할 수 없습니다.')
   if (profileOnly && dates.length)
     throw new ApiError('캐릭터 기본 정보 조회에는 날짜를 지정할 수 없습니다.')
   const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10)
@@ -79,6 +118,7 @@ export async function lookup(body, key, request = fetch, signal) {
     world: basic.world_name,
     job: basic.character_class,
     level: basic.character_level,
+    ...(equipmentWindow && { image: basic.character_image }),
   }
   if (profileOnly) return { profile: character }
   const frames = []
@@ -104,6 +144,7 @@ export async function lookup(body, key, request = fetch, signal) {
             slot: item.item_equipment_slot,
             name: item.item_name,
             icon: item.item_icon,
+            ...(equipmentWindow && { grade: item.potential_option_grade }),
             fields: {
               스타포스: item.starforce ?? '',
               '주문서 강화': item.scroll_upgrade ?? '',
@@ -117,7 +158,17 @@ export async function lookup(body, key, request = fetch, signal) {
         }) ?? null,
     })
   }
-  return { profile: character, frames }
+  const result = { profile: character, frames }
+  if (!equipmentWindow) return result
+  // Missing means the optional endpoint was unavailable, [] / null means unequipped.
+  const [cash, android] = await Promise.allSettled([
+    get('character/cashitem-equipment', { ocid }, cashEquipment),
+    get('character/android-equipment', { ocid }, androidEquipment),
+  ])
+  signal?.throwIfAborted()
+  if (cash.status === 'fulfilled' && cash.value !== undefined) result.cash = cash.value
+  if (android.status === 'fulfilled') result.android = android.value
+  return result
 }
 export function createRelay(key, request = fetch) {
   let busy = false
