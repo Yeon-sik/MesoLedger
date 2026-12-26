@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { Help } from '../../components/Help'
 import { Modal } from '../../components/shared'
 import { changes, koreaDate, resultSchema, type Gear } from '../../providers/equipment'
-import { GearIcon } from './GearArt'
+import { GearIcon, IconSource } from './GearArt'
 import './nexon-equipment.css'
 
 type Result = z.infer<typeof resultSchema>
@@ -14,7 +14,7 @@ type Change = ReturnType<typeof changes>[number]
 // Standalone fixture. It never reads the ledger or goes through the relay.
 const staff = (stars: number): Gear => ({
   slot: '무기',
-  name: '아케인셰이드 스태프',
+  name: '제네시스 스태프',
   fields: {
     스타포스: String(stars),
     잠재능력: '레전드리 / 마력 +12% / 보스 공격 시 데미지 +30%',
@@ -58,7 +58,7 @@ function GearRow({ item, diff }: { item: Gear; diff?: Change }) {
     <details className="ml-gear-row">
       <summary>
         <span className="ml-gear-glyph" aria-hidden>
-          <GearIcon slot={slot} />
+          <GearIcon slot={slot} name={name} icon={item.icon} />
         </span>
         <span className="ml-gear-title">
           <span>
@@ -83,6 +83,16 @@ function GearRow({ item, diff }: { item: Gear; diff?: Change }) {
         <ChevronDown size={17} aria-hidden />
       </summary>
       <dl className="ml-gear-options">
+        {old && next && old.name !== next.name && (
+          <div data-changed="true">
+            <dt>교체</dt>
+            <dd className="gear-swap">
+              <GearIcon slot={slot} name={old.name} icon={old.icon} />
+              <ArrowRight size={16} aria-hidden />
+              <GearIcon slot={slot} name={next.name} icon={next.icon} />
+            </dd>
+          </div>
+        )}
         {keys.map((key) => {
           const changed = diff?.fields.includes(key)
           if (!old?.fields[key] && !fields[key]) return null
@@ -397,9 +407,9 @@ export function NexonEquipment({
               </div>
             </div>
             {result && <Results key="lookup" {...result} />}
-            <small className="muted">Data based on NEXON Open API</small>
           </>
         )}
+        <IconSource />
       </div>
     </Modal>
   )

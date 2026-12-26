@@ -28,6 +28,7 @@ it('한 번 확인한 OCID로 날짜별 장비를 비교하고 비밀키를 제�
           {
             item_equipment_slot: '무기',
             item_name: '지팡이',
+            item_icon: 'https://open.api.nexon.com/static/maplestory/item/icon/KEMKJFJF',
             starforce: url.searchParams.has('date') ? '17' : '22',
           },
         ],
@@ -37,6 +38,7 @@ it('한 번 확인한 OCID로 날짜별 장비를 비교하고 비밀키를 제�
   expect(calls).toHaveLength(5)
   expect(JSON.stringify(result)).not.toContain('mock-key')
   const [now, old, missing] = result.frames
+  expect(now.items[0].icon).toBe('https://open.api.nexon.com/static/maplestory/item/icon/KEMKJFJF')
   expect(missing.items).toBeNull()
   expect(changes(old.items, now.items)[0]).toMatchObject({ kind: '옵션 변경', fields: ['스타포스'] })
   expect(changes([], now.items)[0].kind).toBe('장착')

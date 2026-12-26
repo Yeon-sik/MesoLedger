@@ -1,43 +1,37 @@
 import { useState, type PointerEvent } from 'react'
-import { Check, ChevronLeft, ChevronRight, Package, Plus, UserPlus } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Plus, UserPlus } from 'lucide-react'
 import { Help } from '../../components/Help'
+import { itemIcon, pickerSlots as slots } from '../../providers/itemIcons'
 
-const slots = [
-  '무기',
-  '보조무기',
-  '모자',
-  '상의',
-  '하의',
-  '장갑',
-  '신발',
-  '망토',
-  '반지',
-  '펜던트',
-  '벨트',
-  '귀고리',
-]
+type IconProps = { slot: string; name?: string; icon?: string | null }
 
-function sprite(slot: string) {
-  const normalized = slot.trim().replace(/\s/g, '').replace(/\d+$/, '')
-  const alias: Record<string, string> = {
-    방패: '보조무기',
-    한벌옷: '상의',
-    투구: '모자',
-    목걸이: '펜던트',
-    귀걸이: '귀고리',
+export function GearIcon({ slot, name, icon }: IconProps) {
+  const source = itemIcon(slot, name, icon)
+  const [failed, setFailed] = useState('')
+  if (!source || source.src === failed) {
+    return (
+      <span className="gear-icon gear-fallback" aria-hidden>
+        {slot.slice(0, 3)}
+      </span>
+    )
   }
-  return slots.indexOf(alias[normalized] ?? normalized)
+  return (
+    <img
+      className="gear-icon"
+      src={source.src}
+      title={source.label}
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(source.src)}
+    />
+  )
 }
 
-export function GearIcon({ slot }: { slot: string }) {
-  const index = sprite(slot)
-  if (index < 0) return <Package aria-hidden className="gear-fallback" />
+export function IconSource() {
   return (
-    <span
-      className="gear-icon"
-      aria-hidden
-      style={{ backgroundPosition: ((index % 4) * 100) / 3 + '% ' + Math.floor(index / 4) * 50 + '%' }}
-    />
+    <small className="gear-source">메이플스토리 © NEXON Korea Corp. · Data based on NEXON Open API</small>
   )
 }
 
@@ -51,7 +45,7 @@ function tilt(event: PointerEvent<HTMLDivElement>) {
   el.style.setProperty('--yaw', x * 28 + 'deg')
 }
 
-export function GearStage({ slot }: { slot: string }) {
+export function GearStage({ slot, name }: IconProps) {
   return (
     <div
       className="gear-scene"
@@ -65,7 +59,7 @@ export function GearStage({ slot }: { slot: string }) {
       <div className="gear-scene-depth">
         <div className="gear-glow" />
         <div className="gear-object" key={slot}>
-          <GearIcon slot={slot} />
+          <GearIcon slot={slot} name={name} />
         </div>
       </div>
     </div>
@@ -83,7 +77,7 @@ export function GearPicker({ first, register }: { first: boolean; register: (slo
             <h2>부위 선택</h2>
             <Help label="장비 등록">
               구매가와 취득일을 입력하면 구매 거래도 한 번에 저장됩니다. 다른 부위는 직접 입력하거나 다음
-              화면에서 바꿀 수 있습니다. 그림은 부위별 예시입니다.
+              화면에서 바꿀 수 있습니다. 부위별 대표 이미지는 넥슨이 제공하는 실제 장비 아이콘입니다.
             </Help>
           </div>
           <button className="gear-text" onClick={() => register('')}>
@@ -93,7 +87,7 @@ export function GearPicker({ first, register }: { first: boolean; register: (slo
         </div>
         <div className="gear-slots" role="group" aria-label="장비 부위 선택">
           {slots.map((name, i) => (
-            <button key={name} aria-pressed={i === index} onClick={() => select(i)}>
+            <button key={name} aria-label={name} aria-pressed={i === index} onClick={() => select(i)}>
               <GearIcon slot={name} />
               <span>{name}</span>
               {i === index && <Check aria-hidden />}

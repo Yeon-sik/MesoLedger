@@ -33,29 +33,8 @@ import {
   record,
   type Draft,
 } from './transactions'
+import { equipmentSlots as commonSlots } from '../../providers/itemIcons'
 import './transactions.css'
-
-const commonSlots = [
-  '무기',
-  '보조무기',
-  '엠블렘',
-  '모자',
-  '상의',
-  '하의',
-  '장갑',
-  '신발',
-  '망토',
-  '어깨장식',
-  '벨트',
-  '얼굴장식',
-  '눈장식',
-  '귀고리',
-  '반지',
-  '펜던트',
-  '포켓 아이템',
-  '뱃지',
-  '기계 심장',
-]
 
 export function QuickTransaction({ draft, ...props }: EditorProps & { draft?: Draft }) {
   const [next, setNext] = useState({ draft, revision: 0 })

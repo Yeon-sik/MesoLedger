@@ -68,11 +68,40 @@ button.gear-text:hover {
   width: clamp(42px, 4.5vw, 76px);
   max-width: 83%;
   flex-shrink: 0;
-  background-image: var(--gear-icons);
-  background-size: 400% 300%;
-  background-repeat: no-repeat;
+  object-fit: contain;
+  image-rendering: pixelated;
   filter: drop-shadow(0 4px 3px #07072040);
   transition: transform 0.22s ease-out;
+}
+.gear-icon.gear-fallback {
+  display: grid;
+  place-items: center;
+  font-weight: 640;
+  font-size: 0.75rem;
+  color: var(--muted);
+  overflow: hidden;
+}
+.gear-slots .gear-fallback {
+  visibility: hidden;
+}
+.gear-scene .gear-icon.gear-fallback {
+  color: white;
+  font-size: 11cqmin;
+}
+.gear-source {
+  display: block;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 440;
+}
+.gear-swap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.gear-swap .gear-icon {
+  width: 32px;
 }
 .gear-slots button[aria-pressed='true'],
 .gear-list button[aria-pressed='true'],

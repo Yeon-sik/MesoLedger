@@ -22,6 +22,7 @@ const equipment = z.object({
       z.object({
         item_equipment_slot: z.string().min(1),
         item_name: z.string().min(1),
+        item_icon: z.string().nullish(),
         starforce: z.string().nullish(),
         scroll_upgrade: z.string().nullish(),
         potential_option_grade: z.string().nullish(),
@@ -92,6 +93,7 @@ export async function lookup(body, key, request = fetch, signal) {
           return {
             slot: item.item_equipment_slot,
             name: item.item_name,
+            icon: item.item_icon,
             fields: {
               스타포스: item.starforce ?? '',
               '주문서 강화': item.scroll_upgrade ?? '',

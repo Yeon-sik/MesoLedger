@@ -1,5 +1,10 @@
 import { z } from 'zod'
-const item = z.object({ slot: z.string(), name: z.string(), fields: z.record(z.string(), z.string()) })
+const item = z.object({
+  slot: z.string(),
+  name: z.string(),
+  icon: z.string().nullish(),
+  fields: z.record(z.string(), z.string()),
+})
 export const resultSchema = z.object({
   profile: z.object({ name: z.string(), world: z.string(), job: z.string(), level: z.number() }),
   frames: z

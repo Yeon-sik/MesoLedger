@@ -10,7 +10,6 @@ import {
   RotateCcw,
   Search,
   SlidersHorizontal,
-  Swords,
   Trash2,
 } from 'lucide-react'
 import { download, type PageProps } from '../../components/shared'
@@ -20,18 +19,23 @@ import { Money, CharacterOptions, EmptyCharacters, displayDate } from './control
 import { Paged } from './Pager'
 import { filterRows, isEquipment, lookup, removeTransaction, type Draft, type Lookup } from './transactions'
 import { QuickTransaction } from './TransactionDialog'
+import { GearIcon, IconSource } from './GearArt'
 
 const canCopy = (tx: Transaction) => !['opening', 'discard', 'sale', 'itemTransfer'].includes(tx.type)
 
-function TransactionType({ type }: { type: TxType }) {
-  const [Icon, kind] =
-    type === 'purchase' || isEquipment(type)
-      ? ([Swords, 'tx-equipment'] as const)
-      : ['boss', 'hunt', 'other'].includes(type)
-        ? ([ArrowDownLeft, 'tx-income'] as const)
-        : ['cash', 'expense', 'pcbang'].includes(type)
-          ? ([ArrowUpRight, 'tx-outgoing'] as const)
-          : ([ArrowLeftRight, ''] as const)
+function TransactionType({ type, slot, name }: { type: TxType; slot?: string; name?: string }) {
+  if (slot && (type === 'purchase' || isEquipment(type)))
+    return (
+      <strong className="tx-type tx-equipment">
+        <GearIcon slot={slot} name={name} />
+        {txLabels[type]}
+      </strong>
+    )
+  const [Icon, kind] = ['boss', 'hunt', 'other'].includes(type)
+    ? ([ArrowDownLeft, 'tx-income'] as const)
+    : ['cash', 'expense', 'pcbang'].includes(type)
+      ? ([ArrowUpRight, 'tx-outgoing'] as const)
+      : ([ArrowLeftRight, ''] as const)
   return (
     <strong className={'tx-type ' + kind}>
       <Icon aria-hidden="true" size={16} />
@@ -150,7 +154,11 @@ export function History({
                       {t.toCharacterId && <small>→ {names.characters.get(t.toCharacterId)}</small>}
                     </td>
                     <td>
-                      <TransactionType type={t.type} />
+                      <TransactionType
+                        type={t.type}
+                        slot={t.itemId && names.slots.get(t.itemId)}
+                        name={t.itemId && names.items.get(t.itemId)}
+                      />
                       {t.category && ' · ' + t.category}
                       {t.itemId && <small>{names.items.get(t.itemId)}</small>}
                       {t.description && <small className="entry-description">{t.description}</small>}
@@ -171,6 +179,7 @@ export function History({
               })}
             </tbody>
           </table>
+          {slice.some((t) => t.itemId) && <IconSource />}
         </div>
       )}
     </Paged>

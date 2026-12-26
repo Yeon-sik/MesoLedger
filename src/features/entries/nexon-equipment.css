@@ -155,10 +155,6 @@ dialog:has(> .ml-gear) {
   width: 35px;
   max-width: none;
 }
-.ml-gear-glyph svg.gear-fallback {
-  width: 21px;
-  height: 21px;
-}
 .ml-gear-title {
   display: grid;
   gap: 2px;
@@ -199,7 +195,7 @@ dialog:has(> .ml-gear) {
     transition: transform 0.18s;
     transform-style: preserve-3d;
   }
-  .ml-gear-glyph :is(.gear-icon, svg.gear-fallback) {
+  .ml-gear-glyph .gear-icon {
     transform: translateZ(6px);
   }
   .ml-gear-row summary:hover .ml-gear-glyph {

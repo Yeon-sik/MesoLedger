@@ -1,7 +1,6 @@
 ---
 import App from '../../components/App'
 import { getImage } from 'astro:assets'
-import gear from '../../assets/gear.png'
 import pedestal from '../../assets/pedestal.png'
 import chest from '../../assets/treasure.png'
 import { appPages, type Page } from '../../site'
@@ -11,7 +10,6 @@ export function getStaticPaths() {
   return Object.keys(appPages).map((page) => ({ params: { page: page || undefined } }))
 }
 const page = (Astro.params.page || '') as Page
-const icons = await getImage({ src: gear, width: 1080, format: 'webp', quality: 91 })
 const stage = await getImage({ src: pedestal, width: 900, format: 'webp', quality: 87 })
 const welcome = await getImage({ src: chest, width: 960, format: 'webp', quality: 85 })
 ---
@@ -23,7 +21,6 @@ const welcome = await getImage({ src: chest, width: 960, format: 'webp', quality
 >
   <div
     style={{
-      '--gear-icons': 'url(' + icons.src + ')',
       '--gear-scene': 'url(' + stage.src + ')',
       '--welcome': 'url(' + welcome.src + ')',
     }}

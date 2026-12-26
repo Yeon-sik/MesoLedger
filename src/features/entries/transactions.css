@@ -140,8 +140,15 @@
 .tx-type.tx-outgoing svg {
   color: var(--negative);
 }
-.tx-type.tx-equipment svg {
-  color: var(--gold);
+.tx-type.tx-equipment .gear-icon {
+  width: 23px;
+  max-width: 23px;
+}
+.tx-equipment .gear-fallback {
+  display: none;
+}
+.tx-table + .gear-source {
+  margin-top: 12px;
 }
 @media (min-width: 641px) {
   .tx-table td:nth-child(2),

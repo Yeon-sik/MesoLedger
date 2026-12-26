@@ -22,7 +22,7 @@ test('예시 비교는 키나 장부 없이 동작하고 구간·프리셋·부�
   await expect(modal).toContainText('미장착 → 앱솔랩스 메이지케이프')
   await modal.getByRole('button', { name: /11\.01 → 11\.08/ }).click()
   await expect(modal).toContainText('앱솔랩스 메이지케이프 → 미장착')
-  await expect(modal).not.toContainText('아케인셰이드 스태프')
+  await expect(modal).not.toContainText('제네시스 스태프')
   expect(await modal.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
   await modal.getByRole('button', { name: '넥슨 조회' }).click()
   await expect(modal.getByLabel('검색할 닉네임')).toHaveValue('')

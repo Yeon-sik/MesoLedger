@@ -209,6 +209,7 @@ export type Lookup = ReturnType<typeof lookup>
 export function lookup(data: Data) {
   return {
     items: new Map(data.items.map((item) => [item.id, item.name])),
+    slots: new Map(data.items.map((item) => [item.id, item.slot])),
     characters: new Map(data.characters.map((c) => [c.id, c.name + ' · ' + c.world])),
     accounts: new Map(data.accounts.map((a) => [a.id, a.name])),
     transactions: new Map(data.transactions.map((t) => [t.id, t])),

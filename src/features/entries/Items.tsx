@@ -21,7 +21,7 @@ import { appUrl } from '../../site'
 import { matchesSearch } from '../../domain/search'
 import { FirstCharacter } from './Characters'
 import { NexonEquipment } from './NexonEquipment'
-import { GearPicker, GearStage, GearIcon } from './GearArt'
+import { GearPicker, GearStage, GearIcon, IconSource } from './GearArt'
 import './gear.css'
 import { now, uid, txLabels, type AssetValuation, type ItemAsset } from '../../domain/model'
 import { parseAmount } from '../../domain/money'
@@ -115,7 +115,7 @@ function AssetCard({
   return (
     <article className="panel stack gear-card">
       <div className="gear-card-head">
-        <GearStage slot={item.slot} />
+        <GearStage slot={item.slot} name={item.name} />
         <div>
           <div className="row">
             <small className="muted">{item.slot}</small>
@@ -466,7 +466,7 @@ export function Items(props: PageProps) {
                         aria-pressed={asset === current}
                         onClick={() => select(asset.item.id)}
                       >
-                        <GearIcon slot={asset.item.slot} />
+                        <GearIcon slot={asset.item.slot} name={asset.item.name} />
                         <span>
                           <strong>{asset.item.name}</strong>
                           <small>
@@ -494,6 +494,7 @@ export function Items(props: PageProps) {
           </Paged>
         </>
       )}
+      <IconSource />
       {signup !== null && (
         <FirstCharacter
           {...props}
