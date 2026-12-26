@@ -22,10 +22,10 @@ import '../styles/home.css'
 const data = sampleData()
 const { balance, heldCost, income, expenses } = calculate(data)
 const metrics = [
-  [Coins, '보유 메소', formatAmount(balance, 'compact'), 'gold'],
-  [TrendingUp, '활동 순수익', '+' + formatAmount(income - expenses, 'compact'), 'mint'],
-  [Swords, '보유 장비 원가', formatAmount(heldCost, 'compact'), 'violet'],
-  [Clock3, '플레이 시간', data.sessions.length * 2 + '시간', 'blue'],
+  [Coins, '보유 메소', formatAmount(balance, 'compact'), 'gold', 'transactions'],
+  [TrendingUp, '활동 순수익', '+' + formatAmount(income - expenses, 'compact'), 'mint', 'analytics'],
+  [Swords, '보유 장비 원가', formatAmount(heldCost, 'compact'), 'violet', 'items'],
+  [Clock3, '플레이 시간', data.sessions.length * 2 + '시간', 'blue', 'time'],
 ] as const
 const features = [
   [
@@ -75,11 +75,7 @@ const features = [
           <br />
           <span>한눈에, 메소장부</span>
         </h1>
-        <p>
-          메이플스토리 캐릭터별 수익부터 장비 투자와 손익까지.
-          <br />
-          흩어진 기록을 하나의 장부로 관리하세요.
-        </p>
+        <p>메이플스토리 주간 수익부터 장비 매각손익까지</p>
         <div class="actions">
           <a class="btn primary" href={appUrl('')}>
             장부 시작하기 <ArrowRight />
@@ -105,17 +101,18 @@ const features = [
         </a>
       </div>
       <div class="sample-grid">
-        {metrics.map(([Icon, title, value, tone], i) => (
-          <article class={tone}>
+        {metrics.map(([Icon, title, value, tone, route], i) => (
+          <a class={tone} href={appUrl(route, true)}>
             <div>
               <Icon size={21} />
               {title}
+              <ChevronRight size={16} />
             </div>
             <strong>
               {value}
               {i !== 3 && <small> 메소</small>}
             </strong>
-          </article>
+          </a>
         ))}
       </div>
     </section>

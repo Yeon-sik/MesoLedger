@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Download, FileSpreadsheet, HardDrive, Upload, Trash2 } from 'lucide-react'
 import { format } from 'date-fns'
 import { download, Modal, type PageProps } from './shared'
+import { Help } from './Help'
 import {
   load,
   save as commit,
@@ -110,15 +111,20 @@ export function Settings({ data, save }: PageProps) {
   return (
     <div className="stack settings">
       <section className="panel stack">
-        <h2>
-          <HardDrive />
-          브라우저 저장소
-        </h2>
+        <div className="between">
+          <div className="row">
+            <h2>
+              <HardDrive />
+              브라우저 저장소
+            </h2>
+            <Help label="저장 위치">
+              이 브라우저의 IndexedDB에 자동 저장됩니다. 다른 기기로 옮기려면 JSON으로 백업한 뒤 복원하세요.
+            </Help>
+          </div>
+          <small className="positive">{storage}</small>
+        </div>
         <p>{count(data)}</p>
-        <p className="muted">
-          IndexedDB 연결됨 · {storage} <br />이 브라우저에서만 자동 저장됩니다. 사이트 데이터를 지우거나
-          주소를 옮기기 전에 백업하세요. 파일은 암호화되지 않습니다.
-        </p>
+        <p className="muted">사이트 데이터를 지우기 전에 백업하세요. 백업 파일은 암호화되지 않습니다.</p>
         <div className="actions">
           <button className="primary" onClick={() => download(filename + '.json', exportBackup(data))}>
             <Download />
@@ -173,7 +179,10 @@ export function Settings({ data, save }: PageProps) {
           </label>
         </section>
         <section className="panel stack">
-          <h2>거래 카테고리</h2>
+          <div className="row">
+            <h2>거래 카테고리</h2>
+            <Help label="카테고리 추천">추천 목록에서 삭제해도 기존 거래의 분류는 유지됩니다.</Help>
+          </div>
           <form
             className="row"
             onSubmit={async (e) => {
@@ -211,14 +220,15 @@ export function Settings({ data, save }: PageProps) {
               </button>
             ))}
           </div>
-          <p className="muted">목록에서 삭제해도 기존 거래의 분류는 유지됩니다.</p>
         </section>
       </div>
       <section className="panel stack">
-        <h2>데모와 초기화</h2>
-        <p className="muted">
-          예시 장부는 개인 기록과 분리되어 있습니다. 다시 열면 이전 데모 작업을 이어갑니다.
-        </p>
+        <div className="row">
+          <h2>데모와 초기화</h2>
+          <Help label="데모 장부">
+            예시 장부는 개인 기록과 분리해 저장합니다. 다시 열면 이전 데모 작업을 이어갑니다.
+          </Help>
+        </div>
         <div className="actions">
           <a className="btn" href={appUrl('', !demo)}>
             {demo ? '내 장부로 돌아가기' : '데모 데이터 불러오기'}
@@ -245,11 +255,13 @@ export function Settings({ data, save }: PageProps) {
         </div>
       </section>
       <section className="panel stack">
-        <h2>계산과 개인정보</h2>
-        <p>
-          메소·원화·포인트를 분리합니다. 구매와 강화는 장비 원가에 더하며 판매 수수료를 뺀 순매각대금에서
-          원가를 차감합니다. 폐기 시 원가 전액을 손실로 처리합니다.
-        </p>
+        <div className="row">
+          <h2>계산과 개인정보</h2>
+          <Help label="계산 규칙">
+            메소·원화·포인트를 분리합니다. 구매와 강화는 장비 원가에 더하며 판매 수수료를 뺀 순매각대금에서
+            원가를 차감합니다. 폐기 시 원가 전액을 손실로 처리합니다.
+          </Help>
+        </div>
         <div className="row">
           <a href={href('guide/')}>계산 가이드</a>
           <a href={href('privacy/')}>개인정보 안내</a>

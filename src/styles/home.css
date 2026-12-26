@@ -104,13 +104,30 @@
   gap: 16px;
   margin-top: 22px;
 }
-.sample-grid article {
+.sample-grid > a {
+  display: block;
+  color: var(--text);
+  transition:
+    transform 0.2s,
+    border-color 0.2s,
+    box-shadow 0.2s;
   padding: 22px 24px 24px;
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--surface);
 }
-.sample-grid article > div {
+.sample-grid > a:hover,
+.sample-grid > a:focus-visible {
+  text-decoration: none;
+  border-color: var(--tone);
+  box-shadow: var(--shadow);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sample-grid > a:hover {
+    transform: perspective(620px) translateY(-4px) rotateX(4deg);
+  }
+}
+.sample-grid > a > div {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -119,6 +136,10 @@
 }
 .sample-grid svg {
   color: var(--tone);
+}
+.sample-grid svg:last-child {
+  margin-left: auto;
+  color: var(--muted);
 }
 .sample-grid strong {
   display: block;
@@ -134,7 +155,7 @@
 .gold {
   --tone: var(--gold);
 }
-.mint {
+.sample-grid .mint {
   --tone: var(--positive);
   color: var(--tone);
 }
@@ -226,7 +247,7 @@
   .sample-grid {
     gap: 12px;
   }
-  .sample-grid article {
+  .sample-grid > a {
     padding: 18px 15px;
   }
   .sample-grid strong {
@@ -336,11 +357,11 @@
     gap: 10px;
     margin-top: 16px;
   }
-  .sample-grid article {
+  .sample-grid > a {
     border-radius: 12px;
     padding: 15px 13px;
   }
-  .sample-grid article > div {
+  .sample-grid > a > div {
     font-size: 0.86rem;
     gap: 5px;
   }

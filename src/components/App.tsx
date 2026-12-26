@@ -18,12 +18,16 @@ import {
   ChevronRight,
   Check,
   DatabaseBackup,
+  Search,
+  Keyboard,
 } from 'lucide-react'
+import { matchesSearch } from '../domain/search'
 import { load, save as commit, subscribe, type Snapshot } from '../database'
 import { type Data } from '../domain/model'
 import { sampleData } from '../domain/demo'
 import { appPages, appUrl, href, type Page } from '../site'
-import { ErrorContext, type PageProps } from './shared'
+import { ErrorContext, Modal, type PageProps } from './shared'
+import { Help } from './Help'
 import { Characters, Transactions, Items, QuickTransaction } from '../features/entries'
 import { Dashboard, Analytics, Scenarios, Time } from '../features/insights'
 import { Settings } from './Settings'
@@ -49,10 +53,86 @@ const icons = {
   settings: Settings2,
 }
 const pages = Object.keys(views) as Page[]
+const keywords: Record<Page, string> = {
+  '': '수입 지출 주간 메소 요약',
+  transactions: '내역 거래내역 원장 CSV',
+  characters: '월드 계정 장비정보 넥슨 검색',
+  items: '인벤토리 비교 변동 이력 강화 판매 평가',
+  time: '플레이 기록 타이머',
+  analytics: '분석 주보 보스 사냥',
+  scenarios: '시나리오 회수기간',
+  settings: '백업 복원 테마 설정 초기화 JSON',
+}
+function PageFinder({ go, close }: { go: (page: Page) => void; close: () => void }) {
+  const [query, search] = useState('')
+  const [active, setActive] = useState(0)
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    input.current?.focus()
+  }, [])
+  const results = pages.filter((p) => matchesSearch(query, appPages[p], keywords[p]))
+  return (
+    <Modal title="메뉴 찾기" close={close} readOnly>
+      <div className="stack">
+        <input
+          ref={input}
+          type="search"
+          role="combobox"
+          aria-label="메뉴 검색"
+          aria-expanded="true"
+          aria-controls="page-options"
+          aria-activedescendant={results.length ? 'page-' + active : undefined}
+          value={query}
+          placeholder="메뉴 이름, 초성, 백업, 주보…"
+          onChange={(e) => {
+            search(e.target.value)
+            setActive(0)
+          }}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing || !results.length) return
+            if (event.key === 'Enter') go(results[active])
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+              event.preventDefault()
+              const next = (active + (event.key === 'ArrowUp' ? -1 : 1) + results.length) % results.length
+              setActive(next)
+              document.getElementById('page-' + next)?.scrollIntoView({ block: 'nearest' })
+            }
+          }}
+        />
+        <div id="page-options" role="listbox" aria-label="메뉴" className="page-options">
+          {results.map((p, i) => {
+            const Icon = icons[p]
+            return (
+              <button
+                key={p}
+                id={'page-' + i}
+                role="option"
+                tabIndex={-1}
+                aria-selected={active === i}
+                onPointerMove={() => setActive(i)}
+                onClick={() => go(p)}
+              >
+                <Icon />
+                {appPages[p]}
+                <ChevronRight />
+              </button>
+            )
+          })}
+        </div>
+        {!results.length && <p className="empty">일치하는 메뉴가 없습니다.</p>}
+        <div className="row muted finder-keys">
+          <Keyboard size={17} />
+          <kbd>↑ ↓</kbd> 선택 <kbd>Enter</kbd> 이동 <kbd>Esc</kbd> 닫기
+        </div>
+      </div>
+    </Modal>
+  )
+}
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : '저장소를 사용할 수 없습니다.')
 export default function App({ initial }: { initial: Page }) {
   const [page, setPage] = useState(initial)
   const [menu, toggle] = useState(false)
+  const [finder, find] = useState(false)
   const [quick, open] = useState(false)
   const [book, setBook] = useState<Snapshot>()
   const [error, fail] = useState('')
@@ -85,7 +165,11 @@ export default function App({ initial }: { initial: Page }) {
         (next) => {
           if (!alive || next.revision === active.current || pending.current) return
           // Preserve a filled form. Refuse stale writes until explicitly refreshed.
-          if (document.querySelector('dialog[open]') || document.querySelector('form:focus-within')) {
+          if (
+            document.querySelector(
+              'dialog[open]:not([data-readonly]), form:focus-within:not(dialog[data-readonly] form)',
+            )
+          ) {
             setConflict(true)
             fail('다른 탭에서 변경했습니다. 입력을 복사한 뒤 새로고침하세요.')
             return
@@ -120,11 +204,22 @@ export default function App({ initial }: { initial: Page }) {
       setPage(pages.find((p) => appUrl(p) === location.pathname) ?? '')
       open(false)
       toggle(false)
+      find(false)
     }
     const key = (event: KeyboardEvent) => {
+      if (event.isComposing || event.defaultPrevented) return
       if (event.key === 'Escape' && menu) {
         toggle(false)
         opener.current?.focus()
+      }
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        event.key.toLowerCase() === 'k' &&
+        !document.querySelector('dialog[open]')
+      ) {
+        event.preventDefault()
+        toggle(false)
+        find(true)
       }
       if (
         !menu &&
@@ -139,12 +234,21 @@ export default function App({ initial }: { initial: Page }) {
         open(true)
       }
     }
+    const desktop = matchMedia('(min-width: 1001px)')
+    const resize = () => {
+      if (desktop.matches) toggle(false)
+    }
+    desktop.addEventListener('change', resize)
     window.addEventListener('popstate', pop)
     window.addEventListener('keydown', key)
     return () => {
       window.removeEventListener('popstate', pop)
       window.removeEventListener('keydown', key)
+      desktop.removeEventListener('change', resize)
     }
+  }, [menu])
+  useEffect(() => {
+    if (menu) document.querySelector<HTMLButtonElement>('#navigation .mobile')?.focus()
   }, [menu])
   useEffect(() => {
     document.title = appPages[page] + ' · 메소장부'
@@ -163,6 +267,7 @@ export default function App({ initial }: { initial: Page }) {
       if (!pages.includes(p)) return
       toggle(false)
       open(false)
+      find(false)
       if (!conflict) fail('')
       if (p !== page) history.pushState({}, '', appUrl(p, isDemo))
       setPage(p)
@@ -222,10 +327,28 @@ export default function App({ initial }: { initial: Page }) {
               <img width="32" height="32" alt="" src={href('favicon.svg')} />
               메소장부
             </a>
-            <button className="mobile icon" onClick={() => toggle(false)} aria-label="닫기">
+            <button
+              className="mobile icon"
+              onClick={() => {
+                toggle(false)
+                opener.current?.focus()
+              }}
+              aria-label="닫기"
+            >
               <X />
             </button>
           </div>
+          <button
+            className="find-page"
+            onClick={() => {
+              toggle(false)
+              find(true)
+            }}
+            aria-keyshortcuts="Control+k Meta+k"
+          >
+            <Search />
+            메뉴 찾기<kbd>Ctrl K</kbd>
+          </button>
           <nav aria-label="주 메뉴">
             {pages.map((p) => {
               const Icon = icons[p]
@@ -292,7 +415,7 @@ export default function App({ initial }: { initial: Page }) {
           {isDemo && (
             <div className="notice between">
               <strong>데모 모드 · 예시 데이터</strong>
-              <a href={appUrl('')}>내 장부로 돌아가기 →</a>
+              <a href={appUrl(page)}>내 장부로 돌아가기 →</a>
             </div>
           )}
           {error && (
@@ -303,7 +426,10 @@ export default function App({ initial }: { initial: Page }) {
               </button>
             </div>
           )}
-          {page === '' && !data.characters.length ? <Welcome {...props} /> : <View key={page} {...props} />}
+          <div className="page-content" key={page}>
+            {page === '' && !data.characters.length ? <Welcome {...props} /> : <View {...props} />}
+          </div>
+          {finder && <PageFinder go={go} close={() => find(false)} />}
           {quick && <QuickTransaction {...props} close={() => open(false)} />}
           {toast && (
             <div className="toast" role="status">
@@ -319,25 +445,37 @@ export default function App({ initial }: { initial: Page }) {
 function Welcome({ data, go }: PageProps) {
   return (
     <section className="panel welcome stack">
-      <img src={href('favicon.svg')} width="52" height="52" alt="" />
-      <h2>첫 캐릭터를 등록해 보세요</h2>
-      <p>
-        계정 별칭과 캐릭터를 만든 뒤, 지금 가진 메소를 ‘시작 잔액’으로 입력하세요. 이후 수익과 장비 원가를
-        구분해서 보여드려요.
-      </p>
-      <div className="actions">
-        <button className="primary" onClick={() => go('characters')}>
-          {data.accounts.length ? '캐릭터 등록하기' : '계정과 캐릭터 등록'}
-          <ChevronRight size={17} />
-        </button>
-        <a className="btn" href={appUrl('', true)}>
-          데모 둘러보기
-        </a>
+      <div className="welcome-start stack">
+        <h2>첫 캐릭터로 장부 시작하기</h2>
+        <div className="actions">
+          <button className="primary" onClick={() => go('characters')}>
+            {data.accounts.length ? '캐릭터 등록하기' : '계정과 캐릭터 등록'}
+            <ChevronRight size={17} />
+          </button>
+          <a className="btn" href={appUrl('', true)}>
+            데모 둘러보기
+          </a>
+        </div>
       </div>
-      <p className="muted">
-        <DatabaseBackup size={18} className="inline" /> 이 브라우저에만 저장됩니다. 사이트 데이터 삭제 전에{' '}
-        <a href={href('guide/backup/')}>JSON 백업</a>을 받아 두세요.
-      </p>
+      <div className="welcome-steps">
+        <button onClick={() => go('items')}>
+          <Swords />
+          장비 등록
+          <ChevronRight />
+        </button>
+        <button onClick={() => go('settings')}>
+          <DatabaseBackup />
+          백업 복원
+          <ChevronRight />
+        </button>
+      </div>
+      <div className="row muted">
+        <HardDrive size={18} />이 브라우저에 자동 저장
+        <Help label="내 장부">
+          캐릭터의 시작 잔액은 거래 추가에서 입력합니다. 이 브라우저의 사이트 데이터를 지우기 전에는{' '}
+          <a href={href('guide/backup/')}>JSON 백업</a>을 받아 두세요.
+        </Help>
+      </div>
     </section>
   )
 }

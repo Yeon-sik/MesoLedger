@@ -1,5 +1,5 @@
 import { useContext, createContext, useEffect, useRef, useId, type ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { Eraser, X } from 'lucide-react'
 import type { Data } from '../domain/model'
 import { formatAmount, parseAmount } from '../domain/money'
 export interface PageProps {
@@ -13,10 +13,12 @@ export function Modal({
   title,
   close,
   children,
+  readOnly = false,
 }: {
   title: string
   close: () => void
   children: ReactNode
+  readOnly?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
@@ -27,7 +29,7 @@ export function Modal({
     return () => dialog.close()
   }, [])
   return (
-    <dialog ref={ref} aria-labelledby={id} onCancel={close}>
+    <dialog ref={ref} aria-labelledby={id} onCancel={close} data-readonly={readOnly || undefined}>
       <div className="between dialog-head">
         <h2 id={id}>{title}</h2>
         <button type="button" className="icon" aria-label="닫기" onClick={close}>
@@ -48,45 +50,79 @@ export function AmountField({
   value,
   onChange,
   required = true,
+  steps = false,
 }: {
   label: string
   value: string
   onChange: (raw: string) => void
   required?: boolean
+  steps?: boolean
 }) {
   const id = useId()
   let text = '',
-    bad = false
+    bad = false,
+    amount = 0n
   if (value) {
     try {
-      text = formatAmount(parseAmount(value))
+      amount = BigInt(parseAmount(value))
+      text = formatAmount(amount)
     } catch (e) {
       text = (e as Error).message
       bad = true
     }
   }
   return (
-    <label>
-      {label}
-      <input
-        type="text"
-        autoComplete="off"
-        placeholder="예) 1억 5000만"
-        aria-label={label}
-        aria-describedby={id}
-        required={required}
-        maxLength={60}
-        value={value}
-        aria-invalid={bad}
-        onChange={(e) => onChange(e.target.value)}
-        onBlur={() => {
-          if (!bad && text) onChange(text)
-        }}
-      />
-      <small id={id} className={bad ? 'negative' : 'muted'}>
-        {bad ? text : text && text !== value ? text : ''}
+    <div className="amount-field">
+      <label>
+        {label}
+        <input
+          type="text"
+          autoComplete="off"
+          placeholder="예) 1억 5000만"
+          aria-label={label}
+          aria-describedby={id}
+          required={required}
+          maxLength={60}
+          value={value}
+          aria-invalid={bad}
+          onChange={(e) => onChange(e.target.value)}
+          onBlur={() => {
+            if (!bad && text) onChange(text)
+          }}
+        />
+      </label>
+      {steps && (
+        <div className="amount-steps" role="group" aria-label={label + ' 빠른 입력'}>
+          {[10000000n, 100000000n, 1000000000n, 10000000000n].map((step) => (
+            <button
+              key={String(step)}
+              type="button"
+              disabled={bad || (amount + step).toString().length > 30}
+              onClick={() => onChange(formatAmount(amount + step))}
+            >
+              +{formatAmount(step, 'compact').replaceAll(',', '')}
+            </button>
+          ))}
+          <button
+            type="button"
+            aria-label={label + ' 지우기'}
+            disabled={!value}
+            onClick={() => onChange('')}
+          >
+            <Eraser size={14} />
+          </button>
+        </div>
+      )}
+      <small id={id} aria-live="polite" className={bad ? 'negative' : 'muted'}>
+        {bad
+          ? text
+          : steps && amount >= 10000n
+            ? formatAmount(amount, 'compact') + ' 메소'
+            : text !== value
+              ? text
+              : ''}
       </small>
-    </label>
+    </div>
   )
 }
 export function download(filename: string, text: string) {
