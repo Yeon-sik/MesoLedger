@@ -7,6 +7,7 @@ const origins = new Set(['https://yeon-sik.github.io', 'http://localhost:4321', 
 const input = z.strictObject({
   name: z.string().trim().min(1).max(40),
   dates: z.array(z.iso.date()).max(7),
+  profileOnly: z.boolean().optional(),
 })
 const identity = z.object({ ocid: z.string().min(1) })
 const profile = z.object({
@@ -43,7 +44,9 @@ const equipment = z.object({
 })
 class ApiError extends Error {}
 export async function lookup(body, key, request = fetch, signal) {
-  const { name, dates } = input.parse(body)
+  const { name, dates, profileOnly } = input.parse(body)
+  if (profileOnly && dates.length)
+    throw new ApiError('캐릭터 기본 정보 조회에는 날짜를 지정할 수 없습니다.')
   const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10)
   if (new Set(dates).size !== dates.length || dates.some((d) => d >= today))
     throw new ApiError('한국 시간 기준 어제 이전의 날짜를 선택하세요.')
@@ -71,6 +74,13 @@ export async function lookup(body, key, request = fetch, signal) {
   }
   const { ocid } = await get('id', { character_name: name }, identity)
   const basic = await get('character/basic', { ocid }, profile)
+  const character = {
+    name: basic.character_name,
+    world: basic.world_name,
+    job: basic.character_class,
+    level: basic.character_level,
+  }
+  if (profileOnly) return { profile: character }
   const frames = []
   for (const day of ['', ...dates.sort().reverse()]) {
     const response = await get('character/item-equipment', day ? { ocid, date: day } : { ocid }, equipment)
@@ -107,15 +117,7 @@ export async function lookup(body, key, request = fetch, signal) {
         }) ?? null,
     })
   }
-  return {
-    profile: {
-      name: basic.character_name,
-      world: basic.world_name,
-      job: basic.character_class,
-      level: basic.character_level,
-    },
-    frames,
-  }
+  return { profile: character, frames }
 }
 export function createRelay(key, request = fetch) {
   let busy = false
@@ -155,13 +157,11 @@ export function createRelay(key, request = fetch) {
       }
       res.end(JSON.stringify(await lookup(JSON.parse(body), key, request, stop.signal)))
     } catch (e) {
-      res
-        .writeHead(400)
-        .end(
-          JSON.stringify({
-            error: e instanceof ApiError ? e.message : '조회 실패. 연결 상태와 API 응답 형식을 확인하세요.',
-          }),
-        )
+      res.writeHead(400).end(
+        JSON.stringify({
+          error: e instanceof ApiError ? e.message : '조회 실패. 연결 상태와 API 응답 형식을 확인하세요.',
+        }),
+      )
     } finally {
       busy = false
     }
