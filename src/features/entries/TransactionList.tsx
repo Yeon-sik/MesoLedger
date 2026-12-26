@@ -15,7 +15,7 @@ import {
 import { download, type PageProps } from '../../components/shared'
 import { useBookScope } from '../../components/BookScope'
 import { exportCsv } from '../../database'
-import { txLabels, type Data, type Transaction, type TxType } from '../../domain/model'
+import { expenseKinds, txLabels, type Data, type Transaction, type TxType } from '../../domain/model'
 import { formatAmount } from '../../domain/money'
 import { Money, EmptyCharacters, displayDate } from './controls'
 import { Paged } from './Pager'
@@ -178,6 +178,7 @@ export function History({
                         name={t.itemId && names.items.get(t.itemId)}
                       />
                       {t.category && ' · ' + t.category}
+                      {t.expenseName && <small className="entry-description">{t.expenseName}</small>}
                       {t.itemId && <small>{names.items.get(t.itemId)}</small>}
                       {t.description && <small className="entry-description">{t.description}</small>}
                       {related && (
@@ -268,7 +269,7 @@ export function Transactions(props: PageProps) {
               <input
                 type="search"
                 value={filters.search}
-                placeholder="닉네임, 장비, 금액"
+                placeholder="닉네임, 아이템, 금액"
                 onChange={(e) => set({ ...filters, search: e.target.value })}
               />
             </span>
@@ -277,6 +278,9 @@ export function Transactions(props: PageProps) {
             유형
             <select value={filters.type} onChange={(e) => set({ ...filters, type: e.target.value })}>
               <option value="">전체 유형</option>
+              {expenseKinds.map((kind) => (
+                <option key={kind}>{kind}</option>
+              ))}
               {Object.entries(txLabels).map(([key, label]) => (
                 <option key={key} value={key}>
                   {label}

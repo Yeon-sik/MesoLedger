@@ -4,7 +4,18 @@ import { History } from 'lucide-react'
 import { Help } from '../../components/Help'
 import { useBookScope } from '../../components/BookScope'
 import { AmountField, Modal } from '../../components/shared'
-import { now, txLabels, type Data, type Transaction, type Currency, type TxType } from '../../domain/model'
+import { ExpenseFields } from './ExpenseFields'
+import {
+  now,
+  expenseKinds,
+  isExpenseKind,
+  type ExpenseKind,
+  txLabels,
+  type Data,
+  type Transaction,
+  type Currency,
+  type TxType,
+} from '../../domain/model'
 import { formatAmount } from '../../domain/money'
 import {
   CharacterOptions,
@@ -247,7 +258,7 @@ function RelatedField({ data, edit, value }: { data: Data; edit?: Transaction; v
               {options.map((t) => (
                 <option key={t.id} value={t.id}>
                   {displayDate(t.occurredAt)} · {txLabels[t.type]} · {formatAmount(t.amount)}{' '}
-                  {suffix[t.currency]} {t.description}
+                  {suffix[t.currency]} {t.expenseName} {t.description}
                 </option>
               ))}
             </select>
@@ -285,7 +296,10 @@ function TransactionEditor({
   const [currency, setCurrency] = useState<Currency>(
     source?.currency ?? draft.currency ?? defaultCurrency(initialType),
   )
-  const [amount, setAmount] = useState(source?.amount ?? '')
+  const [kind, setKind] = useState<ExpenseKind | undefined>(
+    source?.expenseName && isExpenseKind(source.category) ? source.category : draft.expenseKind,
+  )
+  const [amount, setAmount] = useState(source?.costLine?.unitPrice ?? source?.amount ?? '')
   const [fee, setFee] = useState(source?.fee ?? '0')
   const [toAmount, setToAmount] = useState(source?.toAmount ?? '')
   const [when, setWhen] = useState(() => dateInput(edit?.occurredAt ?? now()))
@@ -311,11 +325,13 @@ function TransactionEditor({
   }, [data, characterId, type, edit, when])
   const selected = assets.find((asset) => asset.id === itemId)
   const previous = useMemo(() => {
-    if (source || !['boss', 'hunt', 'expense', 'enhance', 'other'].includes(type)) return
+    if (kind || source || !['boss', 'hunt', 'expense', 'enhance', 'other'].includes(type)) return
     return previousEntry(data, characterId, type, currency, category, selected?.id)
-  }, [data, characterId, type, currency, category, selected?.id, source])
+  }, [data, characterId, type, currency, category, selected?.id, source, kind])
   const label = edit ? '거래 수정' : copy ? '거래 복제' : '거래 추가'
-  function changeType(next: TxType) {
+  function changeType(value: TxType | ExpenseKind) {
+    const next = isExpenseKind(value) ? (value === '캐시 아이템' ? 'cash' : 'expense') : value
+    setKind(isExpenseKind(value) ? value : undefined)
     setType(next)
     setCurrency(defaultCurrency(next))
     setAmount('')
@@ -329,7 +345,9 @@ function TransactionEditor({
       {...props}
       title={label}
       submitLabel="거래 저장"
-      apply={(form) => record(data, form, { type, characterId, currency, amount, toAmount, fee, edit })}
+      apply={(form) =>
+        record(data, form, { expenseKind: kind, type, characterId, currency, amount, toAmount, fee, edit })
+      }
       onNext={
         edit
           ? undefined
@@ -337,7 +355,8 @@ function TransactionEditor({
               continueEntry({
                 type,
                 characterId,
-                category,
+                expenseKind: kind,
+                category: kind ? undefined : category,
                 currency,
                 itemId: type === 'enhance' ? selected?.id : undefined,
               })
@@ -352,10 +371,15 @@ function TransactionEditor({
       <label>
         거래 유형
         <select
-          value={type}
+          value={kind ?? type}
           disabled={edit?.type === 'purchase'}
-          onChange={(e) => changeType(e.target.value as TxType)}
+          onChange={(e) => changeType(e.target.value as TxType | ExpenseKind)}
         >
+          <optgroup label="아이템 지출">
+            {expenseKinds.map((k) => (
+              <option key={k}>{k}</option>
+            ))}
+          </optgroup>
           {Object.entries(txLabels).map(([key, label]) => (
             <option key={key} value={key}>
               {label}
@@ -427,7 +451,23 @@ function TransactionEditor({
           </select>
         </label>
       )}
-      {!noAmount(type) && (
+      {kind && (
+        <ExpenseFields
+          key={kind}
+          kind={kind}
+          source={source}
+          data={data}
+          characterId={characterId}
+          price={amount}
+          setPrice={setAmount}
+          currency={currency}
+          setCurrency={(c) => {
+            setCurrency(c)
+            setType(c === 'KRW' ? 'cash' : 'expense')
+          }}
+        />
+      )}
+      {!kind && !noAmount(type) && (
         <>
           <div className="tx-value">
             <AmountField label="금액" value={amount} onChange={setAmount} steps={currency === 'MESO'} />
@@ -514,22 +554,24 @@ function TransactionEditor({
           onChange={(e) => setWhen(e.target.value)}
         />
       </label>
-      <label>
-        카테고리
-        <input
-          name="category"
-          list="category-options"
-          value={category}
-          maxLength={50}
-          onChange={(e) => setCategory(e.target.value)}
-          placeholder={type === 'boss' ? '보스 이름' : '선택 또는 직접 입력'}
-        />
-        <datalist id="category-options">
-          {categories.map((name) => (
-            <option key={name} value={name} />
-          ))}
-        </datalist>
-      </label>
+      {!kind && (
+        <label>
+          카테고리
+          <input
+            name="category"
+            list="category-options"
+            value={category}
+            maxLength={50}
+            onChange={(e) => setCategory(e.target.value)}
+            placeholder={type === 'boss' ? '보스 이름' : '선택 또는 직접 입력'}
+          />
+          <datalist id="category-options">
+            {categories.map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
+        </label>
+      )}
       {type === 'boss' && !edit && (
         <WeeklyRepeat data={data} when={when} amount={amount} count={count} setCount={setCount} />
       )}

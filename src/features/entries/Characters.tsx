@@ -194,6 +194,34 @@ function Detail({ character, ...props }: PageProps & { character: Character }) {
           <button onClick={() => props.go('items')}>장비 자산 관리</button>
         </div>
       </div>
+      <div className="between">
+        <h3>아이템 지출</h3>
+        {!character.archived && (
+          <button
+            onClick={() => open({ characterId: character.id, type: 'expense', expenseKind: '소비 아이템' })}
+          >
+            <Plus size={16} />
+            아이템 지출 추가
+          </button>
+        )}
+      </div>
+      <dl className="entry-stats">
+        {(['MESO', 'MP', 'KRW'] as const).map((currency) => (
+          <div key={currency}>
+            <dt>{{ MESO: '메소', MP: '메이플포인트', KRW: '원화' }[currency]}</dt>
+            <dd>
+              <Money
+                data={data}
+                currency={currency}
+                value={rows.reduce(
+                  (sum, t) => (t.expenseName && t.currency === currency ? sum + BigInt(t.amount) : sum),
+                  0n,
+                )}
+              />
+            </dd>
+          </div>
+        ))}
+      </dl>
       <h3>거래 내역</h3>
       <History {...props} rows={rows} names={names} open={open} />
       {draft && <QuickTransaction {...props} close={() => open(null)} draft={draft} />}

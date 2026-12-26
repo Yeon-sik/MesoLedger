@@ -156,7 +156,9 @@ test('invalid entry stays open, then separate KRW, MP and MESO transactions are 
   await field(page, '받는 금액 (메소)').fill('1억')
   await submit(page)
   await button(page, '상세').click()
-  await expect(page.getByRole('article').locator('dl')).toContainText('1억 메소')
+  await expect(page.getByRole('article').locator('dl').filter({ hasText: '보유 메소' })).toContainText(
+    '1억 메소',
+  )
   await expect(page.getByRole('row').filter({ hasText: '메이플포인트 충전' })).toContainText('10,000 원')
   await expect(page.getByRole('row').filter({ hasText: '공식 통화 교환' })).toContainText('8,000 MP')
 })

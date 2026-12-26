@@ -207,3 +207,17 @@
     flex: 1;
   }
 }
+
+.expense-options {
+  flex-wrap: wrap;
+}
+.expense-options button {
+  font-size: 0.87rem;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.expense-options button[aria-pressed='true'] {
+  color: var(--gold);
+  border-color: currentColor;
+}

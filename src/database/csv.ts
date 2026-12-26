@@ -44,6 +44,9 @@ export function exportCsv(data: Data, transactions: Transaction[] = data.transac
     '수정 일시(UTC)',
     '장비 비용 단가',
     '장비 비용 수량',
+    '지출 아이템명',
+    '아이템 단가',
+    '아이템 수량',
   ])
   const lines = transactions.map((t) => {
     const character = characters.get(t.characterId)
@@ -71,8 +74,11 @@ export function exportCsv(data: Data, transactions: Transaction[] = data.transac
       t.relatedId,
       t.createdAt,
       t.updatedAt,
-      t.costLine?.unitPrice,
-      t.costLine?.quantity,
+      t.itemId ? t.costLine?.unitPrice : undefined,
+      t.itemId ? t.costLine?.quantity : undefined,
+      t.expenseName,
+      t.expenseName ? t.costLine?.unitPrice : undefined,
+      t.expenseName ? t.costLine?.quantity : undefined,
     ])
   })
   return '\uFEFF' + header + lines.join('')

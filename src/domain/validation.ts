@@ -2,6 +2,7 @@ import { calculate } from './ledger'
 import {
   currencies as walletCurrencies,
   dataSchema,
+  isExpenseKind,
   type Currency,
   type Data,
   type Transaction,
@@ -48,11 +49,20 @@ function validateShape(t: Transaction) {
     check(t.decrease === undefined, '잔액 조정에만 감소 여부를 지정할 수 있습니다.')
   if (t.type === 'enhance' && t.currency !== 'MESO')
     check(t.costLine, '메이플포인트와 원화 장비 비용에는 단가와 수량이 필요합니다.')
+  if (t.expenseName) {
+    check(
+      (t.type === 'expense' || t.type === 'cash') && isExpenseKind(t.category) && t.costLine,
+      '아이템 지출의 유형, 분류, 단가와 수량을 확인하세요.',
+    )
+  }
   if (t.costLine) {
-    check(t.type === 'enhance', '장비 추가 비용에만 단가와 수량을 입력할 수 있습니다.')
+    check(
+      t.type === 'enhance' || t.expenseName,
+      '장비 추가 비용 또는 아이템 지출에만 단가와 수량을 입력할 수 있습니다.',
+    )
     check(
       BigInt(t.costLine.unitPrice) * BigInt(t.costLine.quantity) === BigInt(t.amount),
-      '장비 추가 비용의 단가와 수량을 곱한 값이 거래 금액과 일치하지 않습니다.',
+      '단가와 수량을 곱한 값이 거래 금액과 일치하지 않습니다.',
     )
   }
   const itemTx = ['purchase', 'sale', 'enhance', 'discard', 'itemTransfer'].includes(t.type)
@@ -122,6 +132,7 @@ function validateTransactions(data: Data) {
       t.fee ?? '0',
       t.category.trim(),
       t.description.trim(),
+      t.expenseName,
       t.costLine?.unitPrice,
       t.costLine?.quantity,
     ])

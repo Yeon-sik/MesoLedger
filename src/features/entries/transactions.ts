@@ -2,6 +2,8 @@ import { format, parseISO, subWeeks } from 'date-fns'
 import { calculate } from '../../domain/ledger'
 import {
   uid,
+  isExpenseKind,
+  type ExpenseKind,
   now,
   txLabels,
   type TxType,
@@ -10,10 +12,12 @@ import {
   type Currency,
 } from '../../domain/model'
 import { parseAmount } from '../../domain/money'
+import { aliases } from './expenseCatalog'
 import { matchesSearch } from '../../domain/search'
 import { field, dateInput, dateValue } from './controls'
 
 export type Draft = {
+  expenseKind?: ExpenseKind
   edit?: Transaction
   copy?: Transaction
   type?: TxType
@@ -78,7 +82,8 @@ export function previousEntry(
 ) {
   let latest: Transaction | undefined
   for (const t of data.transactions) {
-    if (t.characterId !== characterId || t.type !== type || t.currency !== currency) continue
+    if (t.expenseName || t.characterId !== characterId || t.type !== type || t.currency !== currency)
+      continue
     if (t.category !== category.trim() || t.itemId !== itemId) continue
     if (
       !latest ||
@@ -94,7 +99,7 @@ export function latestCategory(data: Data, type: TxType, characterId?: string) {
   let latest: Transaction | undefined
   for (const t of data.transactions) {
     if (characterId && t.characterId !== characterId) continue
-    if (t.type === type && (!latest || latest.updatedAt <= t.updatedAt)) latest = t
+    if (!t.expenseName && t.type === type && (!latest || latest.updatedAt <= t.updatedAt)) latest = t
   }
   return latest?.category ?? ''
 }
@@ -109,6 +114,7 @@ export function record(
     amount: string
     toAmount: string
     fee: string
+    expenseKind?: ExpenseKind
     edit?: Transaction
   },
 ): Data {
@@ -117,7 +123,15 @@ export function record(
   if (!character) throw Error('캐릭터를 선택하세요.')
   const timestamp = now()
   const occurredAt = dateValue(field(form, 'when'), edit?.occurredAt)
-  const amount = noAmount(type) ? '0' : parseAmount(draft.amount)
+  const kind = draft.expenseKind
+  const line = kind
+    ? { unitPrice: parseAmount(draft.amount), quantity: parseAmount(field(form, 'quantity')) }
+    : undefined
+  const amount = line
+    ? parseAmount(String(BigInt(line.unitPrice) * BigInt(line.quantity)))
+    : noAmount(type)
+      ? '0'
+      : parseAmount(draft.amount)
   if (!noAmount(type) && type !== 'purchase' && type !== 'opening' && !BigInt(amount)) {
     throw Error('0보다 큰 금액을 입력하세요.')
   }
@@ -133,6 +147,13 @@ export function record(
     description: field(form, 'description'),
     createdAt: edit?.createdAt ?? timestamp,
     updatedAt: timestamp,
+  }
+  if (line) {
+    const name = field(form, 'expenseName')
+    if (!name || !kind) throw Error('아이템 분류와 이름을 입력하세요.')
+    tx.expenseName = name
+    tx.category = kind
+    tx.costLine = line
   }
   if (field(form, 'relatedId')) tx.relatedId = field(form, 'relatedId')
   if (isMove(type)) tx.toCharacterId = field(form, 'destination')
@@ -248,13 +269,15 @@ export function filterRows(
     if (account && account !== t.accountId && !(t.toCharacterId && recipients.has(t.toCharacterId)))
       return false
     if (character && character !== t.characterId && character !== t.toCharacterId) return false
-    if (type && type !== t.type) return false
+    if (type && (isExpenseKind(type) ? !t.expenseName || t.category !== type : type !== t.type))
+      return false
     if (currency && currency !== t.currency) return false
     if (from || to) {
       const day = format(parseISO(t.occurredAt), 'yyyy-MM-dd')
       if ((from && day < from) || (to && day > to)) return false
     }
     if (!needle) return true
+    if (t.expenseName && matchesSearch(needle, t.expenseName, aliases[t.expenseName] ?? '')) return true
     if (
       money &&
       (((!unit || unit === t.currency) && money === t.amount) ||
@@ -264,6 +287,7 @@ export function filterRows(
       return true
     const searchable = [
       t.category,
+      t.expenseName,
       t.description,
       t.id,
       t.amount,

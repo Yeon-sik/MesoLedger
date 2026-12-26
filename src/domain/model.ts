@@ -54,6 +54,11 @@ const character = obj({
 })
 const wallet = obj({ id, characterId: id, currency })
 const item = obj({ id, name, slot: name, memo })
+export const expenseKinds = ['소비 아이템', '기타 아이템', '캐시 아이템'] as const
+export type ExpenseKind = (typeof expenseKinds)[number]
+export function isExpenseKind(value: string): value is ExpenseKind {
+  return expenseKinds.some((kind) => kind === value)
+}
 const transaction = obj({
   id,
   type: z.enum(Object.keys(txLabels) as [TxType, ...TxType[]]),
@@ -73,6 +78,7 @@ const transaction = obj({
   toCurrency: currency.optional(),
   toAmount: amount.optional(),
   decrease: z.boolean().optional(),
+  expenseName: z.string().trim().min(1).max(100).optional(),
   costLine: obj({ unitPrice: amount, quantity: amount }).optional(),
 })
 const session = obj({
