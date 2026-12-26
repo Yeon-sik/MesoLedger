@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { format, parseISO } from 'date-fns'
+import { format, parseISO, subMinutes } from 'date-fns'
 import { Play, Square, Plus, Clock3 } from 'lucide-react'
 import { AmountField, Modal, type PageProps } from '../../components/shared'
+import { Help } from '../../components/Help'
 import { uid, type Data, type PlaySession } from '../../domain/model'
 import { parseAmount, formatAmount } from '../../domain/money'
 import { Chart } from './Chart'
@@ -155,6 +156,29 @@ function SessionEditor({
         }}
       >
         <Info data={data} value={info} onChange={setInfo} original={previous?.characterId ?? 'manual'} />
+        {!previous && (
+          <div className="ml-title">
+            <span className="muted">종료 시각 기준</span>
+            <div className="ml-switch" role="group" aria-label="플레이 시간 빠른 입력">
+              {[30, 60, 120].map((minutes) => {
+                const startAt = subMinutes(parseISO(end), minutes)
+                const from =
+                  startAt.getFullYear() > 0 && startAt.getFullYear() <= 9999 ? localInput(startAt) : ''
+                return (
+                  <button
+                    key={minutes}
+                    type="button"
+                    disabled={!from}
+                    aria-pressed={!!from && start === from}
+                    onClick={() => setStart(from)}
+                  >
+                    {minutes}분
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
         <div className="form-grid">
           <label>
             시작 시각
@@ -248,12 +272,16 @@ function Timer({
             {running.pcbang ? ' · PC방' : ''}
           </span>
         </div>
-        <div className="ml-counter">{clock(Math.max(0, time - Date.parse(running.start)))}</div>
+        <div className="ml-title">
+          <div className="ml-counter">{clock(Math.max(0, time - Date.parse(running.start)))}</div>
+          <Help label="타이머">
+            창을 닫은 시간도 포함합니다. 종료할 때 실제 종료 시각을 바꿀 수 있습니다.
+          </Help>
+        </div>
         <p>
           {characterNames(data).get(running.characterId)} · {running.category || '미분류'} ·{' '}
           {displayTime(running.start)} 시작
         </p>
-        <p className="muted">창을 닫은 시간도 포함합니다. 종료할 때 실제 종료 시각을 바꿀 수 있습니다.</p>
         <div className="row">
           {running.id !== active && (
             <button onClick={() => setActive(running.id)}>
@@ -272,9 +300,12 @@ function Timer({
   return (
     <section className="panel stack">
       <div className="between">
-        <h3 className="row">
-          <Clock3 size={18} /> 플레이 타이머
-        </h3>
+        <div className="ml-title">
+          <h3 className="row">
+            <Clock3 size={18} /> 플레이 타이머
+          </h3>
+          <Help label="플레이 타이머">창을 닫아도 계속됩니다. 종료 후 플레이 시간에 합산합니다.</Help>
+        </div>
         <button onClick={edit}>
           <Plus size={16} /> 수동 입력
         </button>
@@ -287,8 +318,7 @@ function Timer({
         }}
       >
         <Info data={data} value={info} onChange={setInfo} />
-        <div className="between">
-          <small className="muted">종료 후 플레이 시간에 합산합니다.</small>
+        <div className="actions">
           <button className="primary" type="submit" disabled={busy}>
             <Play size={16} /> 타이머 시작
           </button>
@@ -319,12 +349,15 @@ function HourlyValue({ data, save, value }: TimeProps & { value: string }) {
       }}
     >
       <div className="between">
-        <h3>가정한 기회비용</h3>
+        <div className="ml-title">
+          <h3>가정한 기회비용</h3>
+          <Help label="기회비용">
+            플레이 시간에 시간당 가치를 곱한 가정값입니다. 실지출과 분리하며 비워서 저장하면 가정을
+            해제합니다.
+          </Help>
+        </div>
         <strong>{value}</strong>
       </div>
-      <p className="muted">
-        플레이 시간 × 저장한 시간당 가치입니다. 실지출과 분리하며, 비워서 저장하면 가정을 해제합니다.
-      </p>
       <div className="ml-apply">
         <AmountField label="시간당 가치 (원)" value={raw} onChange={setRaw} required={false} />
         <button>가치 저장</button>
@@ -404,14 +437,13 @@ export function Time({ data, save, go }: PageProps) {
             <Metric label="PC방 이용" note={`결제 ${amount(result.ledger.pcbang)}원`}>
               {duration(result.pcMs)}
             </Metric>
-            <Metric label="PC방 시간당 실지출">
+            <Metric
+              label="PC방 시간당 실지출"
+              help="조회 기간에 결제한 PC방 금액을 해당 기간에 이용한 시간으로 나누고 소수점 이하는 버립니다."
+            >
               {result.hourlyPc === null ? '—' : amount(result.hourlyPc) + '원'}
             </Metric>
           </div>
-          <p className="muted ml-note">
-            이 기기의 현지 시각을 사용합니다. 시간은 조회 기간에 겹친 부분만, 금액은 결제일과 거래일
-            기준으로 집계합니다. 시간당 값은 소수점을 버립니다.
-          </p>
           <HourlyValue
             key={data.settings.hourlyValue}
             data={data}

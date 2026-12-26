@@ -1,3 +1,5 @@
+import { useState, type ReactNode } from 'react'
+import { Help } from '../../components/Help'
 import {
   ResponsiveContainer,
   BarChart,
@@ -22,6 +24,7 @@ type ChartProps = {
   kind?: 'line' | 'bar' | 'pie'
   unit?: '메소' | '원' | '시간'
   caption?: string
+  controls?: ReactNode
 }
 
 const colors = ['var(--gold)', 'var(--purple)', 'var(--positive)', 'var(--negative)']
@@ -41,7 +44,8 @@ function scaleFor(data: Point[], unit: ChartProps['unit']): [bigint, string] {
 const tick = { fill: 'var(--muted)', fontSize: 11 }
 const axis = { tick, tickLine: false, axisLine: false } as const
 
-export function Chart({ title, labels, data, kind = 'bar', unit = '메소', caption }: ChartProps) {
+export function Chart({ title, labels, data, kind = 'bar', unit = '메소', caption, controls }: ChartProps) {
+  const [hidden, setHidden] = useState<number[]>([])
   const [scale, axisUnit] = scaleFor(data, unit)
   const chartData = data.map(({ name, values }, i) => ({
     name,
@@ -68,11 +72,14 @@ export function Chart({ title, labels, data, kind = 'bar', unit = '메소', capt
         return (
           <div className="ml-tooltip">
             <strong>{row.name}</strong>
-            {row.values.map((value, i) => (
-              <div key={i}>
-                {labels[i]} {exact(value)}
-              </div>
-            ))}
+            {row.values.map(
+              (value, i) =>
+                !hidden.includes(i) && (
+                  <div key={i}>
+                    {labels[i]} {exact(value)}
+                  </div>
+                ),
+            )}
           </div>
         )
       }}
@@ -101,10 +108,13 @@ export function Chart({ title, labels, data, kind = 'bar', unit = '메소', capt
   return (
     <section className="panel ml-chart">
       <div className="between">
-        <h3>{title}</h3>
+        <div className="ml-title">
+          <h3>{title}</h3>
+          {caption && <Help label={title}>{caption}</Help>}
+        </div>
+        {controls}
         <span className="muted">{axisUnit}</span>
       </div>
-      {caption && <p className="muted">{caption}</p>}
       {hasValues ? (
         <>
           <div className={pie ? 'ml-pie' : ''}>
@@ -135,6 +145,7 @@ export function Chart({ title, labels, data, kind = 'bar', unit = '메소', capt
                     {labels.map((label, i) => (
                       <Line
                         key={label}
+                        hide={hidden.includes(i)}
                         type="linear"
                         dataKey={'v' + i}
                         stroke={colors[i]}
@@ -151,6 +162,7 @@ export function Chart({ title, labels, data, kind = 'bar', unit = '메소', capt
                     {labels.map((label, i) => (
                       <Bar
                         key={label}
+                        hide={hidden.includes(i)}
                         dataKey={'v' + i}
                         fill={colors[i]}
                         maxBarSize={40}
@@ -163,15 +175,29 @@ export function Chart({ title, labels, data, kind = 'bar', unit = '메소', capt
               </ResponsiveContainer>
             </div>
             <div className="ml-legend">
-              {(pie ? data.map((row) => row.name) : labels).map((label, i) => (
-                <span key={i}>
-                  <i style={{ background: colors[i % colors.length] }} />
-                  {label}
-                  {pie && total > 0n && (
-                    <strong>{Number((data[i].values[0] * 1000n) / total) / 10}%</strong>
-                  )}
-                </span>
-              ))}
+              {(pie ? data.map((row) => row.name) : labels).map((label, i) =>
+                !pie && labels.length > 1 ? (
+                  <button
+                    key={i}
+                    aria-pressed={!hidden.includes(i)}
+                    disabled={!hidden.includes(i) && hidden.length === labels.length - 1}
+                    onClick={() =>
+                      setHidden((old) => (old.includes(i) ? old.filter((n) => n !== i) : [...old, i]))
+                    }
+                  >
+                    <i style={{ background: colors[i % colors.length] }} />
+                    {label}
+                  </button>
+                ) : (
+                  <span key={i}>
+                    <i style={{ background: colors[i % colors.length] }} />
+                    {label}
+                    {pie && total > 0n && (
+                      <strong>{Number((data[i].values[0] * 1000n) / total) / 10}%</strong>
+                    )}
+                  </span>
+                ),
+              )}
             </div>
           </div>
         </>

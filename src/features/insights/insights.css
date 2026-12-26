@@ -14,21 +14,9 @@
   font-size: 0.84rem;
   line-height: 1.65;
 }
-.ml-insights .ml-note {
-  margin: 0;
-}
 .ml-filter {
   display: grid;
   gap: 14px;
-}
-.ml-filter .row {
-  font-size: 0.86rem;
-  font-weight: 650;
-}
-.ml-filter .row button {
-  min-height: 34px;
-  padding: 6px 10px;
-  font-size: 0.81rem;
 }
 .ml-fields {
   display: grid;
@@ -91,7 +79,7 @@
   font-size: 0.83rem;
   line-height: 1.4;
 }
-.ml-stat strong {
+.ml-stat > strong {
   text-align: right;
   font-size: clamp(1.06rem, 2.15cqi, 1.56rem);
   letter-spacing: -0.035em;
@@ -105,14 +93,15 @@
   border-color: color-mix(in srgb, var(--gold) 50%, var(--line));
   background: color-mix(in srgb, var(--gold) 7%, var(--surface));
 }
-.ml-featured strong,
+.ml-featured > strong,
 .ml-counter,
 .ml-formula strong {
   color: var(--gold);
 }
 .ml-warning {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   color: var(--gold);
   border: 1px solid color-mix(in srgb, var(--gold) 35%, var(--line));
@@ -121,10 +110,6 @@
   background: color-mix(in srgb, var(--gold) 5%, var(--surface));
   font-size: 0.87rem;
   line-height: 1.6;
-}
-.ml-warning svg {
-  flex-shrink: 0;
-  margin-block-start: 2px;
 }
 .ml-charts {
   align-items: start;
@@ -285,7 +270,7 @@ label.ml-check {
   .ml-insights .ml-charts {
     grid-template-columns: minmax(0, 1fr);
   }
-  .ml-stat strong {
+  .ml-stat > strong {
     font-size: clamp(1rem, 4.3cqi, 1.4rem);
   }
 }
@@ -293,12 +278,6 @@ label.ml-check {
   .ml-filter.panel {
     padding: 12px;
     gap: 8px;
-  }
-  .ml-filter .row {
-    gap: 5px;
-  }
-  .ml-filter .row button {
-    padding-inline: 7px;
   }
   .ml-plot {
     height: 190px;

@@ -3,6 +3,7 @@ import type { Data, PlaySession, Transaction, TxType } from '../../domain/model'
 import { calculate } from '../../domain/ledger'
 import type { Point } from './Chart'
 import { bounds, byHour, hourly, localDay, overlap, payback } from './math'
+import { comparisonWeeks, weeklyIncome } from './weeks'
 
 export type Scope = {
   accountId?: string
@@ -146,7 +147,13 @@ export function dashboardCharts(data: Data, scope: Scope, summary: Report) {
     if (Date.parse(e.occurredAt) >= start) changes.set(localDay(parseISO(e.occurredAt)), [stock])
   }
   if (!changes.size && stock !== 0n) changes.set(scope.to || localDay(new Date()), [stock])
+  const today = localDay(new Date())
+  const weeks = comparisonWeeks(scope.to || today, today)
   return {
+    comparison: weeks && {
+      current: { ...weeks.current, totals: weeklyIncome(all, weeks.current) },
+      previous: { ...weeks.previous, totals: weeklyIncome(all, weeks.previous) },
+    },
     monthly: points(monthly),
     byCharacter: characters
       .filter((c) => byCharacter.has(c.id))
@@ -174,7 +181,7 @@ function accumulate(row: Performance, e: Entry) {
   row.realized += e.realized
 }
 
-export function profitability(data: Data, scope: Scope, summary: Report) {
+export function profitability(data: Data, scope: Scope, summary: Report, weekStartsOn: 1 | 4 = 1) {
   const { characters, slices, ledger } = summary
   const tx = new Map<string, Transaction>(data.transactions.map((t) => [t.id, t]))
   const names = characterNames(data)
@@ -192,7 +199,7 @@ export function profitability(data: Data, scope: Scope, summary: Report) {
     accumulate(chars.get(e.characterId)!, e)
     accumulate(accounts.get(owner.get(e.characterId)!)!, e)
     if (e.type === 'boss') {
-      const week = localDay(startOfWeek(parseISO(e.occurredAt), { weekStartsOn: 1 }))
+      const week = localDay(startOfWeek(parseISO(e.occurredAt), { weekStartsOn }))
       add(weekly, week, e.income)
       accumulate(bossGroup(tx.get(e.transactionId)?.category || ''), e)
     }

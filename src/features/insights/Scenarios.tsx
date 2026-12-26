@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Save, Wallet, Copy } from 'lucide-react'
 import { AmountField, type PageProps } from '../../components/shared'
+import { Help } from '../../components/Help'
 import { uid, type Scenario } from '../../domain/model'
 import { calculate } from '../../domain/ledger'
 import { formatAmount, parseAmount } from '../../domain/money'
@@ -54,9 +55,15 @@ export function Scenarios({ data, save }: PageProps) {
   }))
   const [error, setError] = useState<Partial<Record<Side, string>>>({})
   const [busy, setBusy] = useState(false)
+  const [includeSale, setIncludeSale] = useState(true)
   const format = (n: bigint, signed = false) =>
     (signed && n > 0n ? '+' : '') + formatAmount(n, data.settings.unit)
   const results = { A: preview(forms.A), B: preview(forms.B) }
+  const basis = includeSale ? 'withSale' : 'withoutSale'
+  const difference =
+    results.A && results.B && Number(forms.A.weeks) === Number(forms.B.weeks)
+      ? results.A[basis] - results.B[basis]
+      : null
   const sides: Side[] = ['A', 'B']
   const balance = useMemo(() => calculate(data).balance, [data])
   function unchanged(draft: Draft) {
@@ -120,10 +127,28 @@ export function Scenarios({ data, save }: PageProps) {
   ] as const
   return (
     <div className="stack ml-insights">
-      <p className="muted ml-note">
-        사용자가 입력한 가정으로 계산한 결과입니다. 기존 수익을 제외하고, 투자로 늘어나는 수익만 입력하세요.
-        모든 금액의 단위는 메소입니다.
-      </p>
+      <div className="between">
+        <div className="ml-title">
+          <h2>예상 순효과</h2>
+          <Help label="예상 순효과">
+            모든 금액은 메소입니다. 기존 수익을 제외하고 투자로 늘어나는 수익만 입력하세요. 유지비나
+            처분가가 없으면 0을 넣으세요. 장부의 실제 거래는 바뀌지 않습니다.
+          </Help>
+          {difference !== null && (
+            <span className="ml-difference" aria-live="polite">
+              A − B <b className={tone(difference)}>{format(difference, true)} 메소</b>
+            </span>
+          )}
+        </div>
+        <div className="ml-switch" role="group" aria-label="순효과 기준">
+          <button aria-pressed={!includeSale} onClick={() => setIncludeSale(false)}>
+            미처분
+          </button>
+          <button aria-pressed={includeSale} onClick={() => setIncludeSale(true)}>
+            처분 포함
+          </button>
+        </div>
+      </div>
       <div className="grid2 ml-charts">
         {sides.map((side) => {
           const draft = forms[side]
@@ -211,6 +236,21 @@ export function Scenarios({ data, save }: PageProps) {
                   />
                 </label>
               </div>
+              <div className="ml-title">
+                <span className="muted">기간</span>
+                <div className="ml-switch" role="group" aria-label="이용 기간 빠른 입력">
+                  {[4, 12, 26, 52].map((weeks) => (
+                    <button
+                      key={weeks}
+                      type="button"
+                      aria-pressed={draft.weeks === String(weeks)}
+                      onClick={() => change('weeks')(String(weeks))}
+                    >
+                      {weeks}주
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div>
                 <button
                   type="button"
@@ -222,8 +262,8 @@ export function Scenarios({ data, save }: PageProps) {
               </div>
               {result && (
                 <div className="ml-result">
-                  <span>처분 포함 순효과</span>
-                  <strong className={tone(result.withSale)}>{format(result.withSale, true)}</strong>
+                  <span>{includeSale ? '처분 포함' : '미처분'} 순효과</span>
+                  <strong className={tone(result[basis])}>{format(result[basis], true)}</strong>
                 </div>
               )}
               {result && result.liquid < 0n && (
@@ -258,16 +298,26 @@ export function Scenarios({ data, save }: PageProps) {
         })}
       </div>
       <section className="panel stack">
-        <h3>시나리오 비교</h3>
+        <div className="ml-title">
+          <h3>시나리오 비교</h3>
+          <Help label="시나리오 비교">
+            주간 추가 순수익에서 유지비를 뺀 뒤 이용 주수를 곱합니다. 여기서 투자금을 빼고, 처분할 때는
+            순처분가를 더합니다. 회수기간은 투자금을 주간 증가분으로 나누고 올림한 값입니다. 계속 같은
+            수익이 난다고 가정하며 실제 이익을 보장하지 않습니다.
+          </Help>
+        </div>
         {(!results.A || !results.B) && (
           <p className="muted">
             금액과 기간을 모두 입력하면 즉시 계산합니다. 별도 유지비나 처분가가 없으면 0을 입력하세요.
           </p>
         )}
-        {results.A && results.B && forms.A.weeks !== forms.B.weeks && (
-          <p className="ml-warning">
-            이용 기간이 서로 다릅니다. 같은 기간으로 맞추면 순효과를 직접 비교할 수 있습니다.
-          </p>
+        {results.A && results.B && difference === null && (
+          <div className="ml-warning">
+            <span>이용 기간이 다릅니다.</span>
+            <button onClick={() => update('B', { ...forms.B, weeks: forms.A.weeks })}>
+              B도 {forms.A.weeks}주로 맞추기
+            </button>
+          </div>
         )}
         <div className="table-wrap">
           <table>
@@ -283,7 +333,7 @@ export function Scenarios({ data, save }: PageProps) {
             </thead>
             <tbody>
               {metrics.map(([key, label]) => (
-                <tr key={key}>
+                <tr key={key} className={key === basis ? 'ml-selected-row' : undefined}>
                   <th scope="row">{label}</th>
                   {sides.map((side) => {
                     const result = results[side]
@@ -299,14 +349,6 @@ export function Scenarios({ data, save }: PageProps) {
             </tbody>
           </table>
         </div>
-        <p className="muted">
-          누적 추가 순수익 = (추가 주간 순수익 − 별도 주간 유지비) × 이용 주수. 여기서 투자금을 빼면 미처분
-          순효과이고, 처분 시에는 순처분가를 더합니다.
-        </p>
-        <p className="muted">
-          회수기간은 투자금을 주간 증가분으로 나눈 뒤 주 단위로 올림합니다. 증가분이 계속 유지된다는
-          가정이며 처분 이후 수익과 실제 이익은 보장되지 않습니다.
-        </p>
       </section>
       {(results.A || results.B) && (
         <Chart

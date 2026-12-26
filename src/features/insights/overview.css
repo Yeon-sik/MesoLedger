@@ -1,0 +1,318 @@
+.ml-title,
+.ml-period,
+.ml-week-step,
+.ml-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ml-filter.panel {
+  padding-block: 15px;
+}
+.ml-title .muted,
+.ml-period button,
+.ml-switch button {
+  font-variant-numeric: tabular-nums;
+}
+.ml-period button,
+.ml-switch button,
+.ml-legend button {
+  padding: 6px 10px;
+  min-height: 36px;
+  font-size: 0.83rem;
+  gap: 5px;
+}
+.ml-week-step,
+.ml-switch {
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 2px;
+  gap: 2px;
+}
+.ml-switch button,
+.ml-week-step button {
+  background: transparent;
+  color: var(--muted);
+  border-color: transparent;
+  border-radius: 8px;
+}
+.ml-week-step button:has(svg) {
+  padding: 6px;
+  min-width: 36px;
+}
+.ml-period button[aria-pressed='true'],
+.ml-switch button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--gold) 10%, var(--surface));
+  color: var(--gold);
+  border-color: color-mix(in srgb, var(--gold) 34%, transparent);
+}
+.ml-period button:enabled:hover,
+.ml-switch button:hover {
+  border-color: var(--purple);
+  color: var(--text);
+}
+.ml-legend button {
+  background: transparent;
+  color: var(--muted);
+  border-color: transparent;
+  padding-inline: 7px;
+}
+.ml-legend button[aria-pressed='false'] {
+  text-decoration: line-through;
+}
+.ml-legend button[aria-pressed='false'] i {
+  opacity: 0.28;
+}
+.ml-legend button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.ml-legend button:enabled:hover {
+  background: var(--raised);
+}
+.ml-account.panel {
+  padding-block: 0;
+}
+.ml-account .ml-metrics {
+  gap: 0;
+}
+.ml-account .ml-stat {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  justify-content: flex-start;
+  padding-inline: clamp(12px, 2cqi, 24px);
+}
+.ml-account .ml-stat .ml-title {
+  min-height: 28px;
+}
+.ml-account .ml-primary-metrics {
+  padding-block: 20px;
+}
+.ml-primary-metrics .ml-stat {
+  padding-block: 0;
+}
+.ml-account .ml-stat:not(:nth-child(4n + 1)) {
+  border-inline-start: 1px solid var(--line);
+}
+.ml-account .ml-stat:nth-child(4n + 1) {
+  padding-inline-start: 0;
+}
+.ml-account .ml-stat:nth-child(4n) {
+  padding-inline-end: 0;
+}
+.ml-primary-metrics .ml-stat > strong {
+  text-align: left;
+  font-size: clamp(1.18rem, 2.25cqi, 1.8rem);
+}
+.ml-primary-metrics .ml-stat small {
+  text-align: left;
+}
+.ml-account-tools,
+.ml-weekly {
+  border-top: 1px solid var(--line);
+}
+.ml-account-tools {
+  padding-block: 6px;
+}
+.ml-account-tools .ml-warning {
+  background: none;
+  border: 0;
+  padding: 0;
+  gap: 5px;
+}
+.ml-more[open] {
+  width: 100%;
+}
+.ml-more summary {
+  display: flex;
+  width: fit-content;
+  list-style: none;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+  color: var(--purple);
+  min-height: 40px;
+}
+.ml-more summary::-webkit-details-marker {
+  display: none;
+}
+.ml-more summary:hover {
+  text-decoration: underline;
+}
+.ml-more[open] summary svg {
+  transform: rotate(180deg);
+}
+.ml-extra-metrics .ml-stat {
+  border-block-start: 1px solid var(--line);
+}
+.ml-extra-metrics .ml-stat > strong {
+  font-size: 1.03rem;
+}
+.ml-weekly {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) minmax(130px, 18%);
+  gap: 18px;
+  padding-block: 16px;
+}
+.ml-weekly-options,
+.ml-delta {
+  display: grid;
+  gap: 6px;
+}
+.ml-weekly h3 {
+  font-size: 1rem;
+}
+.ml-delta {
+  text-align: right;
+}
+.ml-delta span,
+.ml-week-bars button {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.ml-week-bars button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(94px, 27%);
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 5px 9px;
+  background: none;
+  border-color: transparent;
+  font-weight: 540;
+}
+.ml-week-bars button[aria-pressed='true'] {
+  background: var(--raised);
+}
+.ml-week-bars button:hover {
+  border-color: var(--purple);
+}
+.ml-week-bars b {
+  color: var(--text);
+  text-align: right;
+  font-size: 0.94rem;
+}
+.ml-track,
+.ml-track i {
+  display: block;
+  height: 9px;
+  border-radius: 3px;
+}
+.ml-track {
+  background: var(--line);
+}
+.ml-track i {
+  background: var(--gold);
+  transform-origin: left;
+}
+.ml-week-bars button + button i {
+  background: var(--purple);
+}
+.ml-selected-row {
+  background: color-mix(in srgb, var(--gold) 8%, var(--surface));
+}
+.ml-difference b {
+  margin-left: 8px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ml-track i {
+    transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .ml-week-bars button {
+    transition:
+      transform 180ms ease-out,
+      border-color 150ms ease-out,
+      box-shadow 180ms ease-out;
+  }
+  .ml-week-bars button:active {
+    transform: translateY(1px);
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .ml-week-bars button:hover:not(:active) {
+    transform: perspective(620px) translateZ(4px) rotateX(3deg);
+    box-shadow: 0 6px 14px color-mix(in srgb, var(--bg) 40%, transparent);
+  }
+}
+@container (max-width: 860px) {
+  .ml-account .ml-primary-metrics {
+    padding-block: 6px;
+  }
+  .ml-account .ml-stat:nth-child(odd) {
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+  .ml-account .ml-stat:nth-child(even) {
+    padding-inline-end: 0;
+  }
+  .ml-account .ml-primary-metrics .ml-stat {
+    padding-block: 10px;
+    gap: 4px;
+  }
+  .ml-account .ml-stat > strong {
+    font-size: clamp(1rem, 4.4cqi, 1.35rem);
+  }
+  .ml-weekly {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+    padding-block: 12px;
+  }
+  .ml-weekly-options,
+  .ml-delta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .ml-week-bars button {
+    padding-inline: 3px;
+    gap: 8px;
+  }
+}
+@container (max-width: 540px) {
+  .ml-account.panel {
+    padding-inline: 12px;
+  }
+  .ml-filter-header {
+    gap: 6px;
+  }
+  .ml-period {
+    gap: 4px;
+  }
+  .ml-period button,
+  .ml-weekly-options button:not(.help-trigger) {
+    font-size: 0.78rem;
+    padding-inline: 6px;
+  }
+  .ml-period button:has(svg) {
+    min-width: 33px;
+  }
+  .ml-period > button svg {
+    display: none;
+  }
+  .ml-week-bars button {
+    grid-template-columns: auto 1fr;
+    padding-block: 7px;
+  }
+  .ml-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .ml-account-tools {
+    gap: 0;
+  }
+}
+@container (max-width: 333px) {
+  .ml-week-step {
+    justify-content: space-between;
+    width: 100%;
+  }
+  .ml-period {
+    justify-content: space-between;
+    width: 100%;
+  }
+}
