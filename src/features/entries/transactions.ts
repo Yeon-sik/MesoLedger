@@ -10,15 +10,18 @@ import {
   type Currency,
 } from '../../domain/model'
 import { parseAmount } from '../../domain/money'
-import { field, dateValue } from './controls'
+import { matchesSearch } from '../../domain/search'
+import { field, dateInput, dateValue } from './controls'
 
 export type Draft = {
   edit?: Transaction
   copy?: Transaction
   type?: TxType
   itemId?: string
+  slot?: string
   characterId?: string
   category?: string
+  currency?: Currency
 }
 
 export const isMove = (type: TxType) => ['transfer', 'accountTransfer', 'itemTransfer'].includes(type)
@@ -33,18 +36,63 @@ export const converted = (currency: Currency) => (currency === 'MP' ? 'MESO' : '
 
 /** A missed enhancement may be entered after a sale or a change of owner. */
 export function ownedAt(data: Data, characterId: string, when: string, edit?: Transaction) {
-  const time = parseISO(when).getTime()
+  const time = edit && when === dateInput(edit.occurredAt) ? Date.parse(edit.occurredAt) : +parseISO(when)
   if (!Number.isFinite(time)) return []
-  const transactions = data.transactions.filter((t) => Date.parse(t.occurredAt) <= time)
+  // Exclude the entry being replaced so its cost is never applied twice in the preview.
+  const transactions = data.transactions.filter((t) => {
+    if (t.id === edit?.id && ['enhance', 'sale', 'discard'].includes(t.type)) return false
+    return Date.parse(t.occurredAt) <= time
+  })
   const ledger = calculate({ ...data, transactions }, { characterId })
-  const available = new Set(ledger.items.filter((i) => i.status === 'held').map((i) => i.id))
-  if (edit?.itemId && edit.characterId === characterId) available.add(edit.itemId)
-  return data.items.filter((i) => available.has(i.id))
+  const costs = new Map(ledger.items.filter((i) => i.status === 'held').map((i) => [i.id, i.cost]))
+  return data.items
+    .filter((i) => costs.has(i.id) || (i.id === edit?.itemId && edit.characterId === characterId))
+    .map((i) => ({ ...i, cost: costs.get(i.id) }))
 }
 
-export function latestCategory(data: Data, type: TxType) {
+export function previewAmount(raw: string) {
+  try {
+    return BigInt(parseAmount(raw))
+  } catch {
+    return null
+  }
+}
+
+export function previewSale(amount: string, fee: string, cost?: bigint) {
+  const gross = previewAmount(amount)
+  const fees = previewAmount(fee)
+  const invalidFee = gross !== null && fees !== null && fees > gross
+  const proceeds = !gross || fees === null || invalidFee ? null : gross - fees
+  const realized = proceeds === null || cost === undefined ? null : proceeds - cost
+  return { invalidFee, proceeds, realized }
+}
+
+export function previousEntry(
+  data: Data,
+  characterId: string,
+  type: TxType,
+  currency: Currency,
+  category: string,
+  itemId?: string,
+) {
   let latest: Transaction | undefined
   for (const t of data.transactions) {
+    if (t.characterId !== characterId || t.type !== type || t.currency !== currency) continue
+    if (t.category !== category.trim() || t.itemId !== itemId) continue
+    if (
+      !latest ||
+      t.occurredAt > latest.occurredAt ||
+      (t.occurredAt === latest.occurredAt && t.createdAt > latest.createdAt)
+    )
+      latest = t
+  }
+  return latest
+}
+
+export function latestCategory(data: Data, type: TxType, characterId?: string) {
+  let latest: Transaction | undefined
+  for (const t of data.transactions) {
+    if (characterId && t.characterId !== characterId) continue
     if (t.type === type && (!latest || latest.updatedAt <= t.updatedAt)) latest = t
   }
   return latest?.category ?? ''
@@ -184,6 +232,15 @@ export function filterRows(
 ) {
   const { search, character, account, type, from, to, sort, currency } = filters
   const needle = search.trim().toLowerCase()
+  const unit = needle.endsWith('메소')
+    ? 'MESO'
+    : needle.endsWith('원')
+      ? 'KRW'
+      : needle.endsWith('mp')
+        ? 'MP'
+        : ''
+  const amountQuery = needle.replace(/\s*(메소|원|mp)$/, '').replace(/,(?=\d{3}(?:[,억만]|$))/g, '')
+  const money = /[억만,]|메소$|원$|mp$/.test(needle) ? previewAmount(amountQuery)?.toString() : undefined
   const recipients = new Set(data.characters.filter((c) => c.accountId === account).map((c) => c.id))
   const rows = data.transactions.filter((t) => {
     if (account && account !== t.accountId && !(t.toCharacterId && recipients.has(t.toCharacterId)))
@@ -196,7 +253,14 @@ export function filterRows(
       if ((from && day < from) || (to && day > to)) return false
     }
     if (!needle) return true
-    return [
+    if (
+      money &&
+      (((!unit || unit === t.currency) && money === t.amount) ||
+        ((!unit || unit === t.toCurrency) && money === t.toAmount) ||
+        ((!unit || unit === 'MESO') && money === t.fee))
+    )
+      return true
+    const searchable = [
       t.category,
       t.description,
       t.id,
@@ -206,10 +270,10 @@ export function filterRows(
       t.toCharacterId && names.characters.get(t.toCharacterId),
       txLabels[t.type],
       names.accounts.get(t.accountId),
-    ]
-      .join(' ')
-      .toLowerCase()
-      .includes(needle)
+    ].join(' ')
+    return /[ㄱ-ㅎ]/.test(needle)
+      ? matchesSearch(needle, searchable)
+      : searchable.toLowerCase().includes(needle)
   })
   rows.sort((a, b) => {
     if (sort === 'large' || sort === 'small') {

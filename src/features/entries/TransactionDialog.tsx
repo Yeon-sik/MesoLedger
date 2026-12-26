@@ -1,8 +1,19 @@
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
+import { format, isValid, parseISO, subWeeks } from 'date-fns'
+import { History } from 'lucide-react'
+import { Help } from '../../components/Help'
 import { AmountField, Modal } from '../../components/shared'
 import { now, txLabels, type Data, type Transaction, type Currency, type TxType } from '../../domain/model'
 import { formatAmount } from '../../domain/money'
-import { CharacterOptions, EntryForm, dateInput, displayDate, suffix, type EditorProps } from './controls'
+import {
+  CharacterOptions,
+  EntryForm,
+  Money,
+  dateInput,
+  displayDate,
+  suffix,
+  type EditorProps,
+} from './controls'
 import {
   allowsMP,
   categoryOptions,
@@ -16,9 +27,35 @@ import {
   lookup,
   noAmount,
   ownedAt,
+  previewAmount,
+  previewSale,
+  previousEntry,
   record,
   type Draft,
 } from './transactions'
+import './transactions.css'
+
+const commonSlots = [
+  '무기',
+  '보조무기',
+  '엠블렘',
+  '모자',
+  '상의',
+  '하의',
+  '장갑',
+  '신발',
+  '망토',
+  '어깨장식',
+  '벨트',
+  '얼굴장식',
+  '눈장식',
+  '귀고리',
+  '반지',
+  '펜던트',
+  '포켓 아이템',
+  '뱃지',
+  '기계 심장',
+]
 
 export function QuickTransaction({ draft, ...props }: EditorProps & { draft?: Draft }) {
   const [next, setNext] = useState({ draft, revision: 0 })
@@ -26,10 +63,7 @@ export function QuickTransaction({ draft, ...props }: EditorProps & { draft?: Dr
     return (
       <Modal title="거래 추가" close={props.close}>
         <div className="stack">
-          <p>
-            거래를 기록하려면 활성 캐릭터가 필요합니다. 보관한 캐릭터는 관리 화면에서 다시 활성화할 수
-            있습니다.
-          </p>
+          <p>거래를 기록할 캐릭터를 추가하거나 보관을 해제하세요.</p>
           <button
             className="primary"
             onClick={() => {
@@ -51,6 +85,116 @@ export function QuickTransaction({ draft, ...props }: EditorProps & { draft?: Dr
       continued={next.revision > 0}
       continueEntry={(draft) => setNext({ draft, revision: next.revision + 1 })}
     />
+  )
+}
+
+function SalePreview({
+  data,
+  amount,
+  fee,
+  cost,
+}: {
+  data: Data
+  amount: string
+  fee: string
+  cost?: bigint
+}) {
+  const { invalidFee, proceeds, realized } = previewSale(amount, fee, cost)
+  return (
+    <div className="wide tx-preview" aria-live="polite">
+      <dl>
+        <div>
+          <dt>
+            실수령 <Help label="실수령">판매 금액에서 직접 입력한 판매 수수료를 뺀 금액입니다.</Help>
+          </dt>
+          <dd>{proceeds === null ? '—' : <Money data={data} value={proceeds} />}</dd>
+        </div>
+        <div>
+          <dt>누적 원가</dt>
+          <dd>{cost === undefined ? '—' : <Money data={data} value={cost} />}</dd>
+        </div>
+        <div>
+          <dt>
+            실현손익{' '}
+            <Help label="실현손익">
+              실수령에서 구매비와 강화비를 뺍니다. 다른 캐릭터에게 장비를 넘겨도 원가는 유지됩니다.
+            </Help>
+          </dt>
+          <dd>{realized === null ? '—' : <Money data={data} value={realized} signed />}</dd>
+        </div>
+      </dl>
+      {invalidFee && <p className="negative">수수료는 판매가보다 클 수 없습니다.</p>}
+    </div>
+  )
+}
+
+function WeeklyRepeat({
+  data,
+  when,
+  amount,
+  count,
+  setCount,
+}: {
+  data: Data
+  when: string
+  amount: string
+  count: string
+  setCount: (count: string) => void
+}) {
+  const id = useId()
+  const weeks = Number(count)
+  const last = parseISO(when)
+  const total = previewAmount(amount)
+  const repeated = Number.isInteger(weeks) && weeks > 1 && weeks <= 52 && isValid(last)
+  return (
+    <div className="wide tx-weekly">
+      <div className="tx-repeat">
+        <label htmlFor={id}>주간 반복 횟수</label>
+        <Help label="주간 반복">
+          발생 일시부터 일주일씩 거슬러 올라가 같은 수익을 기록합니다. 저장 전 전체 건수를 확인할 수
+          있습니다.
+        </Help>
+        <input
+          type="number"
+          id={id}
+          name="count"
+          required
+          min={1}
+          max={52}
+          step={1}
+          value={count}
+          onChange={(e) => setCount(e.target.value)}
+        />
+        <div className="tx-choices" role="group" aria-label="반복 횟수 선택">
+          {[1, 4, 8].map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={weeks === value}
+              onClick={() => setCount(String(value))}
+            >
+              {value}회
+            </button>
+          ))}
+        </div>
+      </div>
+      {repeated && (
+        <div className="between tx-period" aria-live="polite">
+          <span>
+            {format(subWeeks(last, weeks - 1), 'yyyy.MM.dd')} – {format(last, 'yyyy.MM.dd')}
+          </span>
+          <strong>
+            {weeks}건
+            {total !== null && (
+              <>
+                {' '}
+                · <Money data={data} value={total * BigInt(weeks)} />
+              </>
+            )}
+          </strong>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -128,17 +272,22 @@ function TransactionEditor({
   const [characterId, setCharacterId] = useState(
     selectable.find((c) => c.id === preferred)?.id ?? selectable[0]?.id ?? '',
   )
-  const [currency, setCurrency] = useState<Currency>(source?.currency ?? defaultCurrency(initialType))
+  const [currency, setCurrency] = useState<Currency>(
+    source?.currency ?? draft.currency ?? defaultCurrency(initialType),
+  )
   const [amount, setAmount] = useState(source?.amount ?? '')
   const [fee, setFee] = useState(source?.fee ?? '0')
   const [toAmount, setToAmount] = useState(source?.toAmount ?? '')
   const [when, setWhen] = useState(() => dateInput(edit?.occurredAt ?? now()))
-  const [category, setCategory] = useState(
-    () => draft.category ?? source?.category ?? latestCategory(data, initialType),
+  const [chosenCategory, setCategory] = useState(draft.category ?? source?.category)
+  const category = useMemo(
+    () => chosenCategory ?? latestCategory(data, type, characterId),
+    [chosenCategory, data, type, characterId],
   )
   const [count, setCount] = useState('1')
   const categories = useMemo(() => categoryOptions(data), [data])
   const item = data.items.find((i) => i.id === (draft.itemId ?? source?.itemId))
+  const [itemId, setItemId] = useState(item?.id ?? '')
   const accountId = data.characters.find((c) => c.id === characterId)?.accountId
   const recipients = data.characters.filter(
     (c) =>
@@ -150,6 +299,11 @@ function TransactionEditor({
     if (!isEquipment(type)) return []
     return ownedAt(data, characterId, when, edit)
   }, [data, characterId, type, edit, when])
+  const selected = assets.find((asset) => asset.id === itemId)
+  const previous = useMemo(() => {
+    if (source || !['boss', 'hunt', 'expense', 'enhance', 'other'].includes(type)) return
+    return previousEntry(data, characterId, type, currency, category, selected?.id)
+  }, [data, characterId, type, currency, category, selected?.id, source])
   const label = edit ? '거래 수정' : copy ? '거래 복제' : '거래 추가'
   function changeType(next: TxType) {
     setType(next)
@@ -157,7 +311,7 @@ function TransactionEditor({
     setAmount('')
     setToAmount('')
     setFee('0')
-    setCategory(latestCategory(data, next))
+    setCategory(undefined)
     setCount('1')
   }
   return (
@@ -166,11 +320,22 @@ function TransactionEditor({
       title={label}
       submitLabel="거래 저장"
       apply={(form) => record(data, form, { type, characterId, currency, amount, toAmount, fee, edit })}
-      onNext={edit ? undefined : () => continueEntry({ type, characterId, category })}
+      onNext={
+        edit
+          ? undefined
+          : () =>
+              continueEntry({
+                type,
+                characterId,
+                category,
+                currency,
+                itemId: type === 'enhance' ? selected?.id : undefined,
+              })
+      }
     >
       {continued && (
         <p className="wide positive" role="status">
-          저장 완료 · 다음 거래를 입력하세요.
+          저장 완료
         </p>
       )}
       <label>
@@ -201,14 +366,31 @@ function TransactionEditor({
           </label>
           <label>
             장비 부위
-            <input name="slot" required maxLength={40} defaultValue={item?.slot} placeholder="예: 무기" />
+            <input
+              name="slot"
+              required
+              maxLength={40}
+              defaultValue={item?.slot ?? draft.slot}
+              list="tx-slot-options"
+              placeholder="장비 부위 선택 또는 입력"
+            />
+            <datalist id="tx-slot-options">
+              {[...new Set([...commonSlots, ...data.items.map((asset) => asset.slot)])].map((slot) => (
+                <option value={slot} key={slot} />
+              ))}
+            </datalist>
           </label>
         </>
       )}
       {isEquipment(type) && (
         <label className="wide">
           장비
-          <select key={characterId} name="item" required defaultValue={item?.id ?? ''}>
+          <select
+            name="item"
+            required
+            value={selected?.id ?? ''}
+            onChange={(e) => setItemId(e.target.value)}
+          >
             <option value="">{assets.length ? '장비 선택' : '발생 일시 기준 보유 장비가 없습니다'}</option>
             {assets.map((i) => (
               <option key={i.id} value={i.id}>
@@ -236,24 +418,41 @@ function TransactionEditor({
       )}
       {!noAmount(type) && (
         <>
-          <AmountField label="금액" value={amount} onChange={setAmount} />
-          <label>
-            {isConversion(type) ? '지불 통화' : '통화'}
-            <select
-              value={currency}
-              disabled={!allowsMP(type)}
-              onChange={(e) => setCurrency(e.target.value as Currency)}
-            >
-              {currency === 'KRW' ? (
-                <option value="KRW">원</option>
-              ) : (
-                <>
-                  <option value="MESO">메소</option>
-                  {allowsMP(type) && <option value="MP">메이플포인트</option>}
-                </>
-              )}
-            </select>
-          </label>
+          <div className="tx-value">
+            <AmountField label="금액" value={amount} onChange={setAmount} steps={currency === 'MESO'} />
+            {previous && (
+              <button
+                className="tx-previous"
+                type="button"
+                title={displayDate(previous.occurredAt) + ' · ' + txLabels[type]}
+                onClick={() => setAmount(formatAmount(previous.amount))}
+              >
+                <History aria-hidden="true" />
+                직전 금액 <Money data={data} value={previous.amount} currency={currency} />
+              </button>
+            )}
+          </div>
+          {type === 'sale' ? (
+            <AmountField label="판매 수수료 (메소)" value={fee} onChange={setFee} />
+          ) : (
+            <label>
+              {isConversion(type) ? '지불 통화' : '통화'}
+              <select
+                value={currency}
+                disabled={!allowsMP(type)}
+                onChange={(e) => setCurrency(e.target.value as Currency)}
+              >
+                {currency === 'KRW' ? (
+                  <option value="KRW">원</option>
+                ) : (
+                  <>
+                    <option value="MESO">메소</option>
+                    {allowsMP(type) && <option value="MP">메이플포인트</option>}
+                  </>
+                )}
+              </select>
+            </label>
+          )}
         </>
       )}
       {isConversion(type) && (
@@ -261,9 +460,10 @@ function TransactionEditor({
           label={'받는 금액 (' + suffix[converted(currency)] + ')'}
           value={toAmount}
           onChange={setToAmount}
+          steps={converted(currency) === 'MESO'}
         />
       )}
-      {type === 'sale' && <AmountField label="판매 수수료 (메소)" value={fee} onChange={setFee} />}
+      {type === 'sale' && <SalePreview data={data} amount={amount} fee={fee} cost={selected?.cost} />}
       {type === 'adjustment' && (
         <label>
           잔액 변경 방향
@@ -274,10 +474,17 @@ function TransactionEditor({
         </label>
       )}
       {type === 'discard' && (
-        <p className="wide muted">폐기하면 이 장비의 누적 원가 전액이 실현손실로 기록됩니다.</p>
+        <p className="wide tx-disposal">
+          폐기 시 실현손익{' '}
+          {selected?.cost !== undefined ? <Money data={data} value={-selected.cost} signed /> : '—'}
+          <Help label="장비 폐기">폐기하면 장비의 누적 원가 전액이 실현손실로 기록됩니다.</Help>
+        </p>
       )}
       {type === 'opening' && (
-        <p className="wide muted">캐릭터와 통화별로 한 번만 등록합니다. 수익에는 포함되지 않습니다.</p>
+        <p className="wide tx-disposal">
+          캐릭터·통화별 1회
+          <Help label="시작 잔액">기존 보유액을 등록합니다. 수익에는 포함되지 않습니다.</Help>
+        </p>
       )}
       {type === 'purchase' && (
         <label className="wide">
@@ -313,24 +520,7 @@ function TransactionEditor({
         </datalist>
       </label>
       {type === 'boss' && !edit && (
-        <>
-          <label>
-            주간 반복 횟수
-            <input
-              type="number"
-              name="count"
-              required
-              min={1}
-              max={52}
-              step={1}
-              value={count}
-              onChange={(e) => setCount(e.target.value)}
-            />
-          </label>
-          <small className="muted entry-hint">
-            선택한 주를 포함해 과거로 매주 한 건씩 기록합니다. 한 번만 등록하려면 1을 유지하세요.
-          </small>
-        </>
+        <WeeklyRepeat data={data} when={when} amount={amount} count={count} setCount={setCount} />
       )}
       <label className="wide">
         설명 (선택)

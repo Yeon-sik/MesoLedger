@@ -1,14 +1,44 @@
-import { useMemo, useState } from 'react'
-import { Copy, Download, Pencil, Trash2 } from 'lucide-react'
+import { useId, useMemo, useState } from 'react'
+import { format, subDays } from 'date-fns'
+import {
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
+  Copy,
+  Download,
+  Pencil,
+  RotateCcw,
+  Search,
+  SlidersHorizontal,
+  Swords,
+  Trash2,
+} from 'lucide-react'
 import { download, type PageProps } from '../../components/shared'
 import { exportCsv } from '../../database'
-import { txLabels, type Data, type Transaction } from '../../domain/model'
+import { txLabels, type Data, type Transaction, type TxType } from '../../domain/model'
 import { Money, CharacterOptions, EmptyCharacters, displayDate } from './controls'
 import { Paged } from './Pager'
-import { filterRows, lookup, removeTransaction, type Draft, type Lookup } from './transactions'
+import { filterRows, isEquipment, lookup, removeTransaction, type Draft, type Lookup } from './transactions'
 import { QuickTransaction } from './TransactionDialog'
 
 const canCopy = (tx: Transaction) => !['opening', 'discard', 'sale', 'itemTransfer'].includes(tx.type)
+
+function TransactionType({ type }: { type: TxType }) {
+  const [Icon, kind] =
+    type === 'purchase' || isEquipment(type)
+      ? ([Swords, 'tx-equipment'] as const)
+      : ['boss', 'hunt', 'other'].includes(type)
+        ? ([ArrowDownLeft, 'tx-income'] as const)
+        : ['cash', 'expense', 'pcbang'].includes(type)
+          ? ([ArrowUpRight, 'tx-outgoing'] as const)
+          : ([ArrowLeftRight, ''] as const)
+  return (
+    <strong className={'tx-type ' + kind}>
+      <Icon aria-hidden="true" size={16} />
+      {txLabels[type]}
+    </strong>
+  )
+}
 
 export function EntryActions({
   tx,
@@ -70,9 +100,13 @@ export function TransactionAmount({ data, tx }: { data: Data; tx: Transaction })
           → <Money data={data} value={tx.toAmount} currency={tx.toCurrency} />
         </small>
       )}
-      {tx.fee && (
+      {tx.type === 'sale' && (
         <small>
-          수수료 <Money data={data} value={tx.fee} />
+          수수료 <Money data={data} value={tx.fee ?? '0'} />
+          <br />
+          <span className="tx-net">
+            실수령 <Money data={data} value={BigInt(tx.amount) - BigInt(tx.fee ?? '0')} />
+          </span>
         </small>
       )}
     </>
@@ -94,7 +128,7 @@ export function History({
     <Paged rows={rows}>
       {(slice) => (
         <div className="table-wrap">
-          <table className="entry-table">
+          <table className="entry-table tx-table">
             <thead>
               <tr>
                 <th>발생 일시</th>
@@ -116,7 +150,7 @@ export function History({
                       {t.toCharacterId && <small>→ {names.characters.get(t.toCharacterId)}</small>}
                     </td>
                     <td>
-                      <strong>{txLabels[t.type]}</strong>
+                      <TransactionType type={t.type} />
                       {t.category && ' · ' + t.category}
                       {t.itemId && <small>{names.items.get(t.itemId)}</small>}
                       {t.description && <small className="entry-description">{t.description}</small>}
@@ -158,47 +192,55 @@ export function Transactions(props: PageProps) {
   const { data, quick } = props
   const [draft, open] = useState<Draft | null>(null)
   const [filters, set] = useState(initial)
+  const [expanded, setExpanded] = useState(false)
+  const moreId = useId()
   const names = useMemo(() => lookup(data), [data])
   const rows = useMemo(() => filterRows(data, names, filters), [data, names, filters])
   const recent = useMemo(
     () =>
-      data.transactions
+      rows
         .filter((t) => canCopy(t) && !names.linked.has(t.id))
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0],
-    [data, names],
+    [rows, names],
   )
   if (!data.characters.length) return <EmptyCharacters {...props} />
   const badRange = filters.from && filters.to && filters.from > filters.to
+  const today = new Date()
+  const ranges = [0, 1, 7, 30].map((days) => ({
+    label: !days ? '전체 기간' : days === 1 ? '오늘' : '최근 ' + days + '일',
+    from: days ? format(subDays(today, days - 1), 'yyyy-MM-dd') : '',
+    to: days ? format(today, 'yyyy-MM-dd') : '',
+  }))
+  const matching = ranges.find((range) => range.from === filters.from && range.to === filters.to)
+  const extra = [filters.account, filters.currency, !matching].filter(Boolean).length
   return (
     <div className="stack">
       <section className="panel stack">
         <div className="between">
           <h2>거래 찾기</h2>
-          <button onClick={() => set(initial)}>필터 초기화</button>
+          <div className="actions tx-filter-actions">
+            <button aria-expanded={expanded} aria-controls={moreId} onClick={() => setExpanded(!expanded)}>
+              <SlidersHorizontal aria-hidden="true" size={16} />
+              상세 필터{extra > 0 && ' ' + extra}
+            </button>
+            <button onClick={() => set(initial)}>
+              <RotateCcw aria-hidden="true" size={16} />
+              필터 초기화
+            </button>
+          </div>
         </div>
-        <div className="entry-filters">
-          <label>
+        <div className="entry-filters tx-filters">
+          <label className="tx-search">
             검색
-            <input
-              type="search"
-              value={filters.search}
-              placeholder="닉네임, 장비, 설명, 금액"
-              onChange={(e) => set({ ...filters, search: e.target.value })}
-            />
-          </label>
-          <label>
-            계정
-            <select
-              value={filters.account}
-              onChange={(e) => set({ ...filters, account: e.target.value, character: '' })}
-            >
-              <option value="">전체 계정</option>
-              {data.accounts.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
+            <span>
+              <Search aria-hidden="true" size={17} />
+              <input
+                type="search"
+                value={filters.search}
+                placeholder="닉네임, 장비, 금액"
+                onChange={(e) => set({ ...filters, search: e.target.value })}
+              />
+            </span>
           </label>
           <label>
             캐릭터
@@ -226,6 +268,54 @@ export function Transactions(props: PageProps) {
               ))}
             </select>
           </label>
+          <label className="tx-sort">
+            정렬
+            <select value={filters.sort} onChange={(e) => set({ ...filters, sort: e.target.value })}>
+              <option value="recent">최신순</option>
+              <option value="old">오래된순</option>
+              <option value="large">통화별 큰 금액순</option>
+              <option value="small">통화별 작은 금액순</option>
+            </select>
+          </label>
+        </div>
+        <div className="tx-choices" role="group" aria-label="조회 기간">
+          {ranges.map(({ label, from, to }) => (
+            <button
+              key={label}
+              aria-pressed={matching?.label === label}
+              onClick={() => set({ ...filters, from, to })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div id={moreId} className="entry-filters tx-extra" hidden={!expanded}>
+          <label>
+            계정
+            <select
+              value={filters.account}
+              onChange={(e) => set({ ...filters, account: e.target.value, character: '' })}
+            >
+              <option value="">전체 계정</option>
+              {data.accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            기준 통화
+            <select
+              value={filters.currency}
+              onChange={(e) => set({ ...filters, currency: e.target.value })}
+            >
+              <option value="">전체 통화</option>
+              <option value="MESO">메소</option>
+              <option value="MP">메이플포인트</option>
+              <option value="KRW">원</option>
+            </select>
+          </label>
           <label>
             시작일
             <input
@@ -244,27 +334,6 @@ export function Transactions(props: PageProps) {
               onChange={(e) => set({ ...filters, to: e.target.value })}
             />
           </label>
-          <label>
-            기준 통화
-            <select
-              value={filters.currency}
-              onChange={(e) => set({ ...filters, currency: e.target.value })}
-            >
-              <option value="">전체 통화</option>
-              <option value="MESO">메소</option>
-              <option value="MP">메이플포인트</option>
-              <option value="KRW">원</option>
-            </select>
-          </label>
-          <label>
-            정렬
-            <select value={filters.sort} onChange={(e) => set({ ...filters, sort: e.target.value })}>
-              <option value="recent">최신순</option>
-              <option value="old">오래된순</option>
-              <option value="large">통화별 큰 금액순</option>
-              <option value="small">통화별 작은 금액순</option>
-            </select>
-          </label>
         </div>
         {badRange && (
           <p role="alert" className="error">
@@ -275,11 +344,17 @@ export function Transactions(props: PageProps) {
       <section className="panel stack">
         <div className="between">
           <h2>
-            거래 내역 <span className="muted">{rows.length.toLocaleString('ko-KR')}건</span>
+            거래 내역{' '}
+            <span className="muted" aria-live="polite">
+              {rows.length.toLocaleString('ko-KR')}건
+            </span>
           </h2>
           <div className="actions">
             {recent && (
-              <button onClick={() => open({ copy: recent })}>
+              <button
+                title={names.characters.get(recent.characterId) + ' · ' + txLabels[recent.type]}
+                onClick={() => open({ copy: recent })}
+              >
                 <Copy size={16} />
                 최근 거래 복제
               </button>
@@ -297,7 +372,7 @@ export function Transactions(props: PageProps) {
           <History {...props} rows={rows} names={names} open={open} key={JSON.stringify(filters)} />
         ) : (
           <div className="empty">
-            <p>시작 잔액을 등록하면 지금 가진 메소부터 추적할 수 있습니다.</p>
+            <p>아직 기록한 거래가 없습니다.</p>
             <div className="actions">
               <button onClick={() => open({ type: 'opening' })}>시작 잔액 등록</button>
               <button className="primary" onClick={quick}>
