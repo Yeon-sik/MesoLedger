@@ -165,10 +165,10 @@ export function EquipmentWindow({ character, roster, demo, register, addCharacte
               <div className="equip-character">
                 <strong>{profile.name}</strong>
                 <span>
-                  {[profile.level && 'Lv. ' + profile.level, profile.world, profile.job]
-                    .filter(Boolean)
-                    .join(' · ')}
+                  {profile.level ? 'Lv. ' + profile.level + ' · ' : ''}
+                  {profile.world}
                 </span>
+                <span>{profile.job}</span>
               </div>
             )}
             {avatar && imageError !== avatar && (
