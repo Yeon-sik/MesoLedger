@@ -4,8 +4,7 @@ import { makeWallets, now, uid, type Character, type Data, type GameAccount } fr
 import { field } from './controls'
 import { filterRows, lookup } from './transactions'
 
-export function saveAccount(data: Data, form: FormData, edit?: GameAccount): Data {
-  const name = field(form, 'name')
+export function saveAccount(data: Data, name: string, edit?: GameAccount): Data {
   if (!name) throw Error('계정 이름을 입력하세요.')
   if (data.accounts.some((a) => a.id !== edit?.id && a.name === name))
     throw Error('이미 등록한 계정 이름입니다.')
@@ -18,12 +17,18 @@ export function saveAccount(data: Data, form: FormData, edit?: GameAccount): Dat
   }
 }
 
-export function saveCharacter(data: Data, form: FormData, edit?: Character): Data {
+export function saveCharacter(original: Data, form: FormData, edit?: Character): Data {
+  // Build both records in memory. EntryForm persists them once all fields are valid.
+  const data = form.has('alias') ? saveAccount(original, field(form, 'alias')) : original
+  const accountId = form.has('alias') ? data.accounts.at(-1)?.id : field(form, 'account')
+  if (!accountId || !data.accounts.some((a) => a.id === accountId)) throw Error('계정을 선택하세요.')
+  if (edit && edit.accountId !== accountId && hasHistory(data, edit.id))
+    throw Error('기록이 연결된 캐릭터는 소속 계정을 변경할 수 없습니다.')
   const character: Character = {
     id: edit?.id ?? uid(),
     createdAt: edit?.createdAt ?? now(),
     archived: edit?.archived ?? false,
-    accountId: field(form, 'account'),
+    accountId,
     name: field(form, 'name'),
     world: field(form, 'world'),
     job: field(form, 'job'),

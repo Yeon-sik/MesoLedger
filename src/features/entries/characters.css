@@ -1,3 +1,71 @@
+.ml-register-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+.ml-register-row > label {
+  min-width: 0;
+}
+.ml-register-row > label:only-child {
+  grid-column: 1 / -1;
+}
+.ml-register-row > button,
+.ml-register-search > button:first-child {
+  min-height: 46px;
+  white-space: nowrap;
+}
+.ml-register-search {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.ml-register-search > button:first-child {
+  flex: 1;
+  color: var(--purple);
+  border-color: color-mix(in srgb, var(--purple) 42%, var(--line));
+  background: color-mix(in srgb, var(--purple) 10%, var(--surface));
+}
+.ml-register-row input[readonly],
+.ml-register-result strong {
+  color: var(--positive);
+}
+.ml-register-result {
+  border: 1px solid color-mix(in srgb, var(--positive) 45%, var(--line));
+  background: color-mix(in srgb, var(--positive) 7%, var(--surface));
+  padding: 12px 14px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.ml-register-result strong,
+.ml-register-result p,
+.ml-register-error {
+  font-size: 0.9rem;
+}
+.ml-register-result strong {
+  margin-left: 5px;
+}
+.ml-register-result p {
+  color: var(--muted);
+}
+.ml-register-error {
+  margin-top: -8px;
+  color: var(--negative);
+}
+@media (max-width: 540px) {
+  .form-grid:has(.ml-register-row) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .form-grid:has(.ml-register-row) label {
+    min-width: 0;
+  }
+}
+@media (max-width: 465px) {
+  .ml-register-search {
+    grid-column: 1 / -1;
+  }
+}
 .ml-character-toolbar.stack {
   gap: 14px;
 }

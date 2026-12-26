@@ -1,9 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, ChevronDown, History, Search, Shield } from 'lucide-react'
+import { ArrowRight, ChevronDown, History, Search, Shield, UserRoundPlus } from 'lucide-react'
 import { z } from 'zod'
 import { Help } from '../../components/Help'
 import { Modal } from '../../components/shared'
-import { changes, koreaDate, resultSchema, type Gear } from '../../providers/equipment'
+import {
+  changes,
+  koreaDate,
+  requestNexon,
+  resultSchema,
+  type Gear,
+  type NexonProfile,
+} from '../../providers/equipment'
 import { GearIcon, IconSource } from './GearArt'
 import './nexon-equipment.css'
 
@@ -246,10 +253,12 @@ export function NexonEquipment({
   initial,
   close,
   startDemo = false,
+  onRegister,
 }: {
   initial: string
   close: () => void
   startDemo?: boolean
+  onRegister?: (profile: NexonProfile) => void
 }) {
   const [demo, setDemo] = useState(startDemo)
   const [name, setName] = useState(initial)
@@ -276,19 +285,7 @@ export function NexonEquipment({
     fail('')
     setResult(undefined)
     try {
-      const response = await fetch('http://127.0.0.1:4397/equipment', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name.trim(), dates }),
-        credentials: 'omit',
-        redirect: 'error',
-        signal: AbortSignal.any([cancel.signal, AbortSignal.timeout(90000)]),
-      })
-      const json = await response.json()
-      if (!response.ok) {
-        fail(json.error || '조회할 수 없습니다.')
-        return
-      }
+      const json = await requestNexon({ name: name.trim(), dates }, cancel.signal)
       const parsed = resultSchema.parse(json)
       for (const f of parsed.frames) if (f.items) changes([], f.items)
       const fetchedAt = new Intl.DateTimeFormat('sv-SE', {
@@ -401,11 +398,16 @@ export function NexonEquipment({
                 <small>PC 연결 필요 · 조회 전용</small>
                 <Help label="넥슨 조회 안내">
                   조회할 때만 이 PC의 연결 프로그램을 통해 넥슨에 닉네임과 날짜를 보냅니다. 결과는 창을
-                  닫으면 사라집니다. 캐시 장비는 제외하며 최신 반영에 약 15분이 걸릴 수 있습니다. 전일
-                  정보는 한국 시간 오전 2시 이후 확인하세요.
+                  닫으면 사라지며 장비 내역은 저장되지 않습니다. 캐시 장비는 제외하며 최신 반영에 약 15분이
+                  걸릴 수 있습니다. 전일 정보는 한국 시간 오전 2시 이후 확인하세요.
                 </Help>
               </div>
             </div>
+            {result && onRegister && (
+              <button type="button" onClick={() => onRegister(result.profile)}>
+                <UserRoundPlus /> 이 캐릭터 추가
+              </button>
+            )}
             {result && <Results key="lookup" {...result} />}
           </>
         )}

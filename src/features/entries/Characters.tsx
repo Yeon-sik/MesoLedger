@@ -19,10 +19,12 @@ import {
 import { Help } from '../../components/Help'
 import type { PageProps } from '../../components/shared'
 import type { Character, GameAccount } from '../../domain/model'
+import type { NexonProfile } from '../../providers/equipment'
+import { AccountField, ProfileFields } from './CharacterFields'
 import { Chart } from '../insights/Chart'
 import { duration } from '../insights/math'
 import { characterDetail, hasHistory, removeCharacter, saveAccount, saveCharacter } from './characterData'
-import { EntryForm, Money, displayDate, type EditorProps } from './controls'
+import { EntryForm, Money, displayDate, field, type EditorProps } from './controls'
 import type { Draft } from './transactions'
 import { QuickTransaction } from './TransactionDialog'
 import { History } from './TransactionList'
@@ -35,7 +37,7 @@ function AccountEditor({ edit, ...props }: EditorProps & { edit?: GameAccount })
       {...props}
       title={edit ? '계정 수정' : '계정 추가'}
       submitLabel="계정 저장"
-      apply={(form) => saveAccount(props.data, form, edit)}
+      apply={(form) => saveAccount(props.data, field(form, 'name'), edit)}
     >
       <label className="wide">
         계정 이름
@@ -45,7 +47,7 @@ function AccountEditor({ edit, ...props }: EditorProps & { edit?: GameAccount })
           autoComplete="off"
           maxLength={40}
           defaultValue={edit?.name}
-          placeholder="예: 내 주계정 (별칭)"
+          placeholder="예: 주계정"
         />
       </label>
     </EntryForm>
@@ -55,8 +57,9 @@ function AccountEditor({ edit, ...props }: EditorProps & { edit?: GameAccount })
 function CharacterEditor({
   edit,
   initialAccount,
+  profile,
   ...props
-}: EditorProps & { edit?: Character; initialAccount: string }) {
+}: EditorProps & { edit?: Character; initialAccount: string; profile?: NexonProfile }) {
   const { data } = props
   const fixedAccount = edit && hasHistory(data, edit.id)
   return (
@@ -64,94 +67,14 @@ function CharacterEditor({
       {...props}
       title={edit ? '캐릭터 수정' : '캐릭터 추가'}
       submitLabel="캐릭터 저장"
-      apply={(form) => {
-        if (data.accounts.length) return saveCharacter(data, form, edit)
-        // Validate both records first so cancelling or correcting a name leaves no partial account.
-        const account = new FormData()
-        account.set('name', String(form.get('alias') ?? ''))
-        const next = saveAccount(data, account)
-        form.set('account', next.accounts[0].id)
-        return saveCharacter(next, form)
-      }}
+      apply={(form) => saveCharacter(data, form, edit)}
     >
-      {data.accounts.length ? (
-        <label>
-          계정
-          <select
-            name="account"
-            required
-            defaultValue={edit?.accountId || initialAccount || data.accounts[0]?.id}
-          >
-            {data.accounts
-              .filter((a) => !fixedAccount || a.id === edit?.accountId)
-              .map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-          </select>
-        </label>
-      ) : (
-        <label>
-          계정 이름
-          <input name="alias" required maxLength={40} defaultValue="내 계정" autoComplete="off" />
-        </label>
-      )}
-      <label>
-        닉네임
-        <input
-          name="name"
-          required
-          maxLength={40}
-          defaultValue={edit?.name}
-          autoComplete="off"
-          placeholder="캐릭터 닉네임"
-        />
-      </label>
-      <label>
-        월드
-        <input
-          name="world"
-          required
-          list="worlds"
-          maxLength={40}
-          defaultValue={edit?.world}
-          placeholder="예: 루나"
-        />
-        <datalist id="worlds">
-          {[...new Set(data.characters.map((c) => c.world))].map((w) => (
-            <option key={w} value={w} />
-          ))}
-        </datalist>
-      </label>
-      <label>
-        직업
-        <input
-          name="job"
-          required
-          list="ml-character-jobs"
-          maxLength={40}
-          defaultValue={edit?.job}
-          placeholder="예: 비숍"
-        />
-        <datalist id="ml-character-jobs">
-          {[...new Set(data.characters.map((c) => c.job))].map((job) => (
-            <option key={job} value={job} />
-          ))}
-        </datalist>
-      </label>
-      <label>
-        레벨
-        <input
-          name="level"
-          type="number"
-          min={1}
-          max={999}
-          step={1}
-          placeholder="선택"
-          defaultValue={edit?.level}
-        />
-      </label>
+      <AccountField
+        accounts={data.accounts}
+        initialId={edit?.accountId || initialAccount}
+        fixed={!!fixedAccount}
+      />
+      <ProfileFields data={data} edit={edit} profile={profile} />
       <label>
         분류
         <select name="role" defaultValue={edit?.role ?? '본캐'}>
@@ -274,7 +197,8 @@ function Detail({ character, ...props }: PageProps & { character: Character }) {
   )
 }
 
-type Editor = { kind: 'account'; edit?: GameAccount } | { kind: 'character'; edit?: Character }
+type Editor =
+  { kind: 'account'; edit?: GameAccount } | { kind: 'character'; edit?: Character; profile?: NexonProfile }
 
 export function Characters(props: PageProps) {
   const [lookup, setLookup] = useState<{ initial: string; startDemo?: boolean } | null>(null)
@@ -338,7 +262,7 @@ export function Characters(props: PageProps) {
               게임 계정 <span className="muted">{data.accounts.length}</span>
             </h2>
             <Help label="게임 계정">
-              실제 로그인 정보 없이 별칭으로 관리합니다. 캐릭터를 추가할 때 첫 계정도 함께 만들 수 있습니다.
+              계정 이름은 장부에서 구분할 별칭입니다. 캐릭터를 추가할 때 새 계정도 함께 만들 수 있습니다.
               계정을 선택하면 해당 계정의 캐릭터만 표시됩니다.
             </Help>
           </div>
@@ -415,7 +339,16 @@ export function Characters(props: PageProps) {
           </div>
         </div>
       </section>
-      {lookup && <NexonEquipment {...lookup} close={() => setLookup(null)} />}
+      {lookup && (
+        <NexonEquipment
+          {...lookup}
+          close={() => setLookup(null)}
+          onRegister={(profile) => {
+            setLookup(null)
+            setEditor({ kind: 'character', profile })
+          }}
+        />
+      )}
       {!!data.accounts.length && (
         <section className="stack ml-character-list">
           <div className="between">
@@ -547,6 +480,7 @@ export function Characters(props: PageProps) {
           close={close}
           edit={editor.edit}
           initialAccount={account}
+          profile={editor.profile}
         />
       )}
     </div>
