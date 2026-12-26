@@ -1,0 +1,401 @@
+import { useLayoutEffect, useRef, useState } from 'react'
+import { ChevronDown, Plus, X } from 'lucide-react'
+import { Help } from '../../components/Help'
+import { useBookScope } from '../../components/BookScope'
+import { AmountField } from '../../components/shared'
+import { now, uid, type Currency, type Transaction } from '../../domain/model'
+import { formatAmount, parseAmount } from '../../domain/money'
+import type { Gear } from '../../providers/equipment'
+import { equipmentSlots } from '../../providers/itemIcons'
+import {
+  CharacterOptions,
+  dateInput,
+  dateValue,
+  EntryForm,
+  field,
+  suffix,
+  type EditorProps,
+} from './controls'
+import { lineAmount, saveEquipmentCosts, updateCostLine, type CostLine } from './equipmentCosts'
+import { GearTooltip } from './GearTooltip'
+import './equipment-cost-dialog.css'
+
+export type CostDraft = {
+  slot?: string
+  gear?: Gear
+  characterId?: string
+  itemId?: string
+  edit?: Transaction
+  copy?: Transaction
+  matches?: { id: string; acquired: string }[]
+}
+type Row = CostLine & { id: string }
+
+const common = ['스타포스', '잠재능력', '에디셔널 잠재능력', '주문의 흔적']
+const presets = [
+  ...common,
+  '주문서',
+  '순백의 주문서',
+  '이노센트 주문서',
+  '아크 이노센트 주문서',
+  '혼돈의 주문서',
+  '황금 망치',
+  '리커버리 실드',
+  '프로텍트 실드',
+  '쉴드 스크롤',
+  '주문서 복구',
+  '환생의 불꽃',
+  '추가 옵션',
+  '잠재능력 부여',
+  '에디셔널 잠재능력 부여',
+  '각인의 인장',
+  '큐브',
+  '에디셔널 큐브',
+  '파괴 복구',
+  '복구용 장비',
+  '스타포스 강화권',
+  '놀라운 장비강화 주문서',
+  '토드의 망치',
+  '소울 인챈터',
+  '소울',
+  '익셉셔널 강화',
+  '플래티넘 카르마의 가위',
+  '장비 전승',
+  '재료비',
+  '제작비',
+  '수수료',
+  '기타',
+]
+
+function total(line: CostLine) {
+  try {
+    return lineAmount(line)
+  } catch {
+    return null
+  }
+}
+
+function CostRow({
+  line,
+  change,
+  remove,
+}: {
+  line: Row
+  change: (patch: Partial<CostLine>) => void
+  remove?: () => void
+}) {
+  const amount = total(line)
+  const container = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const row = container.current
+    if (!row?.closest('dialog[open]')) return
+    // New entries can be below the sticky submit bar on short screens.
+    row.querySelector<HTMLInputElement>('input:invalid')?.focus({ preventScroll: true })
+    row.scrollIntoView({ block: 'center' })
+  }, [])
+  return (
+    <div className="cost-row" ref={container} role="group" aria-label={line.category || '새 비용'}>
+      <div className="cost-description">
+        <input
+          required
+          aria-label="비용 항목"
+          placeholder="항목 선택 또는 직접 입력"
+          maxLength={50}
+          list="cost-presets"
+          value={line.category}
+          onChange={(e) => change({ category: e.target.value })}
+        />
+        <select
+          aria-label="통화"
+          value={line.currency}
+          onChange={(e) => change({ currency: e.target.value as Currency })}
+        >
+          <option value="MESO">메소</option>
+          <option value="MP">MP</option>
+          <option value="KRW">원</option>
+        </select>
+        {remove && (
+          <button type="button" className="icon" aria-label="비용 삭제" onClick={remove}>
+            <X size={16} />
+          </button>
+        )}
+      </div>
+      <div className="cost-multiply">
+        <label>
+          단가
+          <input
+            required
+            maxLength={60}
+            placeholder="예) 2,000"
+            autoComplete="off"
+            value={line.unitPrice}
+            onChange={(e) => change({ unitPrice: e.target.value })}
+          />
+        </label>
+        <span aria-hidden>×</span>
+        <label>
+          수량
+          <input
+            required
+            maxLength={60}
+            autoComplete="off"
+            value={line.quantity}
+            onChange={(e) => change({ quantity: e.target.value })}
+          />
+        </label>
+        <strong>
+          {amount !== null
+            ? formatAmount(amount, line.currency === 'MESO' ? 'compact' : 'full') +
+              ' ' +
+              suffix[line.currency]
+            : '—'}
+        </strong>
+      </div>
+      <input
+        aria-label="비용 메모"
+        placeholder="메모 (선택)"
+        maxLength={1000}
+        value={line.description}
+        onChange={(e) => change({ description: e.target.value })}
+      />
+    </div>
+  )
+}
+
+function CostTotals({ purchase, lines }: { purchase?: string; lines: CostLine[] }) {
+  const sums: Record<Currency, bigint> = { MESO: 0n, MP: 0n, KRW: 0n }
+  let invalid = false
+  if (purchase) {
+    try {
+      sums.MESO = BigInt(parseAmount(purchase))
+    } catch {
+      invalid = true
+    }
+  }
+  for (const line of lines) {
+    const amount = total(line)
+    if (amount === null) invalid = true
+    else sums[line.currency] += amount
+  }
+  return (
+    <div className="wide cost-totals" aria-live="polite">
+      <span>{purchase !== undefined ? '총 취득 원가' : '이번 비용'}</span>
+      <div>
+        {invalid ? (
+          <span className="muted">금액·수량 확인</span>
+        ) : (
+          (['MESO', 'MP', 'KRW'] as const)
+            .filter((c) => sums[c] > 0n || (c === 'MESO' && (purchase !== undefined || !lines.length)))
+            .map((c) => (
+              <strong key={c}>
+                {formatAmount(sums[c], c === 'MESO' ? 'compact' : 'full')} {suffix[c]}
+              </strong>
+            ))
+        )}
+      </div>
+    </div>
+  )
+}
+
+export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: CostDraft }) {
+  const { data } = props
+  const { accountId, characterId } = useBookScope()
+  const { gear, edit, copy } = draft
+  const source = edit ?? copy
+  const [itemId, setItemId] = useState(draft.itemId ?? '')
+  const item = data.items.find((i) => i.id === itemId)
+  const purchase = !itemId
+  const [name, setName] = useState(gear?.name ?? '')
+  const [slot, setSlot] = useState(draft.slot ?? '')
+  const [memo, setMemo] = useState('')
+  const [amount, setAmount] = useState('')
+  const [expanded, expand] = useState(false)
+  const [date] = useState(() => dateInput(edit?.occurredAt ?? now()))
+  const [lines, setLines] = useState<Row[]>(() =>
+    source?.costLine
+      ? [
+          {
+            id: uid(),
+            category: source.category,
+            currency: source.currency,
+            description: source.description,
+            ...source.costLine,
+          },
+        ]
+      : [],
+  )
+  const roster = data.characters.filter((c) =>
+    draft.characterId
+      ? c.id === draft.characterId
+      : !c.archived && (!accountId || c.accountId === accountId) && (!characterId || c.id === characterId),
+  )
+  const [owner, setOwner] = useState(
+    draft.characterId ??
+      roster.find((c) => c.id === data.settings.lastCharacterId)?.id ??
+      roster[0]?.id ??
+      '',
+  )
+  function append(category: string) {
+    setLines((prev) => [
+      ...prev,
+      { id: uid(), category, unitPrice: '', quantity: '1', currency: 'MESO', description: '' },
+    ])
+  }
+
+  const preview = gear ?? { name: name.trim() || '새 장비', slot: slot.trim() || '부위 선택', fields: {} }
+  return (
+    <EntryForm
+      {...props}
+      title={edit ? '비용 수정' : copy ? '비용 복제' : purchase ? '장비 등록' : '비용 추가'}
+      submitLabel="거래 저장"
+      preview={
+        gear || purchase ? (
+          <>
+            <GearTooltip item={preview} equipped={!!gear} />
+            {gear && (gear.detail || Object.values(gear.fields).some(Boolean)) && (
+              <button
+                className="cost-tip-toggle"
+                type="button"
+                aria-expanded={expanded}
+                onClick={() => expand(!expanded)}
+              >
+                {expanded ? '장비 옵션 접기' : '장비 옵션 펼치기'}
+                <ChevronDown />
+              </button>
+            )}
+          </>
+        ) : undefined
+      }
+      apply={(form) => {
+        const occurredAt = dateValue(field(form, 'when'), edit?.occurredAt)
+        if (edit) return updateCostLine(data, edit, lines[0], occurredAt)
+        return saveEquipmentCosts(data, {
+          occurredAt,
+          characterId: owner,
+          lines,
+          itemId: itemId || undefined,
+          purchase: purchase ? { name, slot, memo, amount } : undefined,
+        })
+      }}
+    >
+      {!!draft.matches?.length && (
+        <label className="wide">
+          동일 장비 기록
+          <select value={itemId} onChange={(e) => setItemId(e.target.value)}>
+            <option value="">새 장비 구매</option>
+            {draft.matches.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.acquired} 구매 장비에 비용 추가 · {m.id.slice(0, 6)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {item && (
+        <strong className="wide">
+          {item.name} · {item.slot}
+        </strong>
+      )}
+      {purchase && (
+        <>
+          <label>
+            아이템명
+            <input required value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <label>
+            장비 부위
+            <input
+              required
+              maxLength={40}
+              list="cost-slots"
+              value={slot}
+              onChange={(e) => setSlot(e.target.value)}
+            />
+          </label>
+          <datalist id="cost-slots">
+            {[...new Set([...equipmentSlots, ...data.items.map((i) => i.slot)])].map((s) => (
+              <option value={s} key={s} />
+            ))}
+          </datalist>
+        </>
+      )}
+      <label>
+        캐릭터
+        <select
+          required
+          disabled={!!draft.characterId}
+          value={owner}
+          onChange={(e) => setOwner(e.target.value)}
+        >
+          <CharacterOptions data={data} characters={roster} />
+        </select>
+      </label>
+      <label>
+        발생 일시
+        <input required type="datetime-local" name="when" step={1} defaultValue={date} />
+      </label>
+      {purchase && (
+        <>
+          <div className="wide cost-purchase">
+            <AmountField
+              label="금액"
+              caption="구매 금액 (메소)"
+              value={amount}
+              onChange={setAmount}
+              steps
+            />
+          </div>
+          <label className="wide cost-note">
+            장비 메모 (선택)
+            <input
+              maxLength={1000}
+              value={memo}
+              onChange={(e) => setMemo(e.target.value)}
+              placeholder="거래처, 제작 방법 등"
+            />
+          </label>
+        </>
+      )}
+      <div className="wide cost-lines">
+        <div className="row">
+          <strong>추가 비용</strong>
+          <Help label="추가 비용">
+            한 번 쓴 금액은 수량을 1로 두세요. 재료는 단가와 사용 수량을 입력하세요. 같은 일시로 함께
+            저장됩니다. 메소는 원가에 더하고 MP와 원은 별도로 합산합니다. 판매 수수료는 판매할 때 한 번만
+            입력하세요.
+          </Help>
+        </div>
+        {!edit && (
+          <div className="cost-presets">
+            {common.map((c) => (
+              <button key={c} type="button" onClick={() => append(c)}>
+                <Plus size={13} aria-hidden />
+                {c}
+              </button>
+            ))}
+            <button type="button" onClick={() => append('')}>
+              <Plus size={13} aria-hidden />
+              기타 비용
+            </button>
+          </div>
+        )}
+        <datalist id="cost-presets">
+          {presets.map((c) => (
+            <option value={c} key={c} />
+          ))}
+        </datalist>
+        {lines.map((line) => (
+          <CostRow
+            key={line.id}
+            line={line}
+            change={(patch) =>
+              setLines((rows) => rows.map((r) => (r.id === line.id ? { ...r, ...patch } : r)))
+            }
+            remove={edit ? undefined : () => setLines((rows) => rows.filter((r) => r.id !== line.id))}
+          />
+        ))}
+      </div>
+      <CostTotals purchase={purchase ? amount : undefined} lines={lines} />
+    </EntryForm>
+  )
+}

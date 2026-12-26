@@ -16,6 +16,7 @@ import { download, type PageProps } from '../../components/shared'
 import { useBookScope } from '../../components/BookScope'
 import { exportCsv } from '../../database'
 import { txLabels, type Data, type Transaction, type TxType } from '../../domain/model'
+import { formatAmount } from '../../domain/money'
 import { Money, EmptyCharacters, displayDate } from './controls'
 import { Paged } from './Pager'
 import { filterRows, isEquipment, lookup, removeTransaction, type Draft, type Lookup } from './transactions'
@@ -107,6 +108,12 @@ export function TransactionAmount({ data, tx }: { data: Data; tx: Transaction })
     <>
       {tx.type === 'adjustment' && (tx.decrease ? '−' : '+')}
       <Money data={data} value={tx.amount} currency={tx.currency} />
+      {tx.costLine && (
+        <small>
+          <Money data={data} value={tx.costLine.unitPrice} currency={tx.currency} /> ×{' '}
+          {formatAmount(tx.costLine.quantity)}
+        </small>
+      )}
       {tx.toAmount && (
         <small>
           → <Money data={data} value={tx.toAmount} currency={tx.toCurrency} />

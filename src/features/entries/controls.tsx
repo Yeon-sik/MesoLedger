@@ -83,12 +83,14 @@ export function EntryForm({
   title,
   submitLabel,
   children,
+  preview,
   apply,
   onNext,
 }: EditorProps & {
   title: string
   submitLabel: string
   children: ReactNode
+  preview?: ReactNode
   apply: (form: FormData) => Data
   onNext?: () => void
 }) {
@@ -131,6 +133,7 @@ export function EntryForm({
   }
   return (
     <Modal title={title} close={close}>
+      {preview && <aside className="cost-preview">{preview}</aside>}
       <form className="stack" ref={formRef} onSubmit={submit}>
         <div className="form-grid">{children}</div>
         {error && (

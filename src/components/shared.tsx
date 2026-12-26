@@ -47,12 +47,14 @@ export function Modal({
 }
 export function AmountField({
   label,
+  caption = label,
   value,
   onChange,
   required = true,
   steps = false,
 }: {
   label: string
+  caption?: string
   value: string
   onChange: (raw: string) => void
   required?: boolean
@@ -74,7 +76,7 @@ export function AmountField({
   return (
     <div className="amount-field">
       <label>
-        {label}
+        {caption}
         <input
           type="text"
           autoComplete="off"

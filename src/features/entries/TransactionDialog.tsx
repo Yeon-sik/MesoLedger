@@ -35,6 +35,7 @@ import {
   type Draft,
 } from './transactions'
 import { equipmentSlots as commonSlots } from '../../providers/itemIcons'
+import { EquipmentCostDialog } from './EquipmentCostDialog'
 import './transactions.css'
 
 export function QuickTransaction({ draft, ...props }: EditorProps & { draft?: Draft }) {
@@ -64,6 +65,15 @@ export function QuickTransaction({ draft, ...props }: EditorProps & { draft?: Dr
           </button>
         </div>
       </Modal>
+    )
+  }
+  const source = edit ?? next.draft?.copy
+  if (source?.costLine && source.itemId) {
+    return (
+      <EquipmentCostDialog
+        {...props}
+        draft={{ itemId: source.itemId, characterId: source.characterId, edit, copy: next.draft?.copy }}
+      />
     )
   }
   return (

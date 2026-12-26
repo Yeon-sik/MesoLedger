@@ -1,0 +1,262 @@
+.gear-tip {
+  --star: #ffdb10;
+  --scroll: #c2adff;
+  --flame: #2be9ae;
+  width: 100%;
+  color: white;
+  background: linear-gradient(#4b535e, #363d45 135px, #373e46);
+  box-shadow:
+    inset 0 0 0 1px #ffffff36,
+    inset 0 2px 0 #ffffff22;
+  border: 1px solid #21252a;
+  border-radius: 11px;
+  padding: 11px 13px;
+  font:
+    400 12px/1.5 Dotum,
+    '돋움',
+    'Pretendard Variable',
+    'Malgun Gothic',
+    sans-serif;
+  text-align: left;
+  text-shadow: 0 1px 1px #12182096;
+  letter-spacing: 0.015em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.tip-stars {
+  color: var(--star);
+  text-align: center;
+  font:
+    bold 14px/1.2 Arial,
+    sans-serif;
+  letter-spacing: -1.3px;
+  text-shadow:
+    0 1px #945a19,
+    0 0 3px #ffbf0066;
+  -webkit-text-stroke: 0.35px #ffae00;
+  margin-bottom: 6px;
+}
+.tip-stars span + span {
+  margin-left: 9px;
+}
+.tip-title {
+  font-family: 'Pretendard Variable', sans-serif;
+  font-weight: 770;
+  font-size: 16px;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+}
+.tip-cuttable {
+  margin-top: 2px;
+  text-align: center;
+  color: #ffa439;
+}
+.tip-section {
+  border-top: 1px solid #262b31;
+  box-shadow: inset 0 1px #ffffff24;
+  margin-top: 8px;
+  padding-top: 8px;
+}
+.tip-identity {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 14px;
+}
+.tip-identity > div:last-child {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+.tip-identity b {
+  color: #b5c0cd;
+  font-weight: 500;
+}
+.tip-icon {
+  display: grid;
+  flex: 0 0 70px;
+  height: 70px;
+  place-items: center;
+  background: linear-gradient(#788392, #a0a7af 64%, #c8cbd0);
+  border: 1px solid #282f37;
+  border-radius: 7px;
+  box-shadow:
+    inset 0 0 0 2px #f3f6fbab,
+    0 1px 1px #ffffff3b;
+}
+.tip-icon img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(1px 2px 1px #0006);
+}
+.tip-level {
+  color: #d7dfeb;
+  margin-top: 4px;
+}
+.tip-level span {
+  color: white;
+  margin-left: 26px;
+}
+.tip-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+.tip-parts span {
+  font-size: 12px;
+  border-radius: 10px;
+  padding: 1px 8px;
+  background: #4e5967;
+  color: #f4f6fb;
+}
+.gear-tip [data-source='starforceOption'] {
+  color: var(--star);
+}
+.gear-tip [data-source='etc'] {
+  color: var(--scroll);
+}
+.gear-tip [data-source='add'] {
+  color: var(--flame);
+}
+.gear-tip [data-source='exceptional'] {
+  color: #ffb461;
+}
+.tip-math span {
+  display: inline-block;
+}
+.tip-math span + span {
+  margin-left: 4px;
+}
+.tip-upgrades {
+  margin-top: 8px;
+}
+.tip-upgrades b {
+  display: inline-block;
+  width: 13px;
+  font-family: Arial, sans-serif;
+}
+.tip-hammer {
+  color: #ffde8d;
+}
+.tip-upgrades > div + div {
+  margin-top: 3px;
+}
+.tip-upgrades span {
+  font-size: 12px;
+}
+.tip-flames {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 13px;
+  padding-left: 15px;
+}
+.tip-flames span::before {
+  content: '▪';
+  color: var(--flame);
+  margin-right: 6px;
+}
+.tip-potential + .tip-potential {
+  box-shadow: none;
+  border: none;
+  padding-top: 1px;
+}
+.tip-potential {
+  --tier: #e1e6ed;
+}
+.tip-potential[data-tier='레전드리'] {
+  --tier: #b1f34c;
+}
+.tip-potential[data-tier='유니크'] {
+  --tier: #ffda48;
+}
+.tip-potential[data-tier='에픽'] {
+  --tier: #ce9cff;
+}
+.tip-potential[data-tier='레어'] {
+  --tier: #69f0f6;
+}
+.tip-potential > b {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--tier);
+  margin-bottom: 3px;
+}
+.tip-potential i {
+  display: inline-grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border: 1px solid var(--tier);
+  border-radius: 3px;
+  font:
+    bold 11px Arial,
+    sans-serif;
+  background: var(--tier);
+  color: #27303b;
+  text-shadow: none;
+}
+.tip-potential > div {
+  position: relative;
+  padding-left: 17px;
+}
+.tip-potential > div::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 0.53em;
+  width: 5px;
+  height: 5px;
+  background: var(--tier);
+  border-radius: 1px;
+}
+.tip-soul b {
+  color: #ffb75b;
+}
+.tip-float {
+  position: fixed;
+  z-index: 30;
+  width: min(326px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #838b92 #363d45;
+  overscroll-behavior: contain;
+  border-radius: 11px;
+  box-shadow:
+    0 10px 32px #0006,
+    0 2px 5px #0005;
+}
+dialog:has(.tip-mobile) {
+  width: min(370px, 96vw);
+  padding-inline: 14px;
+  padding-bottom: 14px;
+}
+.tip-mobile + button {
+  margin-top: 12px;
+  width: 100%;
+}
+@media (max-height: 760px) {
+  .gear-tip {
+    font-size: 12px;
+    line-height: 1.34;
+    padding: 9px 12px;
+  }
+  .tip-section {
+    margin-top: 6px;
+    padding-top: 6px;
+  }
+  .tip-icon {
+    flex-basis: 58px;
+    height: 58px;
+  }
+  .tip-icon img {
+    width: 48px;
+    height: 48px;
+  }
+}
