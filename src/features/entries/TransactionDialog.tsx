@@ -36,10 +36,13 @@ import {
 } from './transactions'
 import { equipmentSlots as commonSlots } from '../../providers/itemIcons'
 import { EquipmentCostDialog } from './EquipmentCostDialog'
+import { AuctionInput } from './AuctionInput'
+import type { Receipt } from './auctionOcr'
 import './transactions.css'
 
 export function QuickTransaction({ draft, ...props }: EditorProps & { draft?: Draft }) {
   const [next, setNext] = useState({ draft, revision: 0 })
+  const [scan, setScan] = useState<{ receipt: Receipt; characterId: string }>()
   const { accountId, characterId } = useBookScope()
   const edit = next.draft?.edit
   const owner = edit?.characterId ?? next.draft?.characterId ?? next.draft?.copy?.characterId
@@ -68,6 +71,7 @@ export function QuickTransaction({ draft, ...props }: EditorProps & { draft?: Dr
     )
   }
   const source = edit ?? next.draft?.copy
+  if (scan) return <EquipmentCostDialog {...props} draft={scan} />
   if (source?.costLine && source.itemId) {
     return (
       <EquipmentCostDialog
@@ -83,6 +87,7 @@ export function QuickTransaction({ draft, ...props }: EditorProps & { draft?: Dr
       draft={next.draft ?? {}}
       selectable={selectable}
       continued={next.revision > 0}
+      onScan={setScan}
       continueEntry={(draft) => setNext({ draft, revision: next.revision + 1 })}
     />
   )
@@ -254,6 +259,7 @@ function RelatedField({ data, edit, value }: { data: Data; edit?: Transaction; v
 }
 
 function TransactionEditor({
+  onScan,
   draft,
   selectable,
   continueEntry,
@@ -263,6 +269,7 @@ function TransactionEditor({
   draft: Draft
   selectable: Data['characters']
   continued: boolean
+  onScan: (scan: { receipt: Receipt; characterId: string }) => void
   continueEntry: (draft: Draft) => void
 }) {
   const { data } = props
@@ -336,6 +343,7 @@ function TransactionEditor({
               })
       }
     >
+      {!source && <AuctionInput onRead={(receipt) => onScan({ receipt, characterId })} />}
       {continued && (
         <p className="wide positive" role="status">
           저장 완료

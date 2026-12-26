@@ -21,6 +21,9 @@ import { Money, EmptyCharacters, displayDate } from './controls'
 import { Paged } from './Pager'
 import { filterRows, isEquipment, lookup, removeTransaction, type Draft, type Lookup } from './transactions'
 import { QuickTransaction } from './TransactionDialog'
+import { AuctionInput } from './AuctionInput'
+import { EquipmentCostDialog } from './EquipmentCostDialog'
+import type { Receipt } from './auctionOcr'
 import { GearIcon, IconSource } from './GearArt'
 
 function canCopy(tx: Transaction, accountId: string, characterId: string) {
@@ -214,6 +217,7 @@ export function Transactions(props: PageProps) {
   const { data, quick } = props
   const { accountId, characterId } = useBookScope()
   const [draft, open] = useState<Draft | null>(null)
+  const [receipt, setReceipt] = useState<Receipt>()
   const [filters, set] = useState(initial)
   const [expanded, setExpanded] = useState(false)
   const moreId = useId()
@@ -245,6 +249,7 @@ export function Transactions(props: PageProps) {
         <div className="between">
           <h2>거래 찾기</h2>
           <div className="actions tx-filter-actions">
+            <AuctionInput onRead={setReceipt} />
             <button aria-expanded={expanded} aria-controls={moreId} onClick={() => setExpanded(!expanded)}>
               <SlidersHorizontal aria-hidden="true" size={16} />
               상세 필터{extra > 0 && ' ' + extra}
@@ -386,6 +391,9 @@ export function Transactions(props: PageProps) {
         )}
       </section>
       {draft && <QuickTransaction {...props} draft={draft} close={() => open(null)} />}
+      {receipt && (
+        <EquipmentCostDialog {...props} draft={{ receipt }} close={() => setReceipt(undefined)} />
+      )}
     </div>
   )
 }

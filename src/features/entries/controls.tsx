@@ -99,7 +99,7 @@ export function EntryForm({
   useEffect(() => {
     if (window.matchMedia('(pointer: fine)').matches) {
       formRef.current
-        ?.querySelector<HTMLElement>('input:not([type="hidden"]), textarea')
+        ?.querySelector<HTMLElement>('input:not([type="hidden"], [hidden]), textarea')
         ?.focus({ preventScroll: true })
     }
   }, [])

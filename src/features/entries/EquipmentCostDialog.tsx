@@ -18,9 +18,12 @@ import {
 } from './controls'
 import { lineAmount, saveEquipmentCosts, updateCostLine, type CostLine } from './equipmentCosts'
 import { GearTooltip } from './GearTooltip'
+import { AuctionInput } from './AuctionInput'
+import type { Receipt } from './auctionOcr'
 import './equipment-cost-dialog.css'
 
 export type CostDraft = {
+  receipt?: Receipt
   slot?: string
   gear?: Gear
   characterId?: string
@@ -31,9 +34,28 @@ export type CostDraft = {
 }
 type Row = CostLine & { id: string }
 
-const common = ['스타포스', '잠재능력', '에디셔널 잠재능력', '주문의 흔적']
+const common = ['스타포스', '잠재능력', '에디셔널 잠재능력']
+const scrolls = [
+  '순백의 주문서 10%',
+  '이노센트 주문서 50%',
+  '아크 이노센트 주문서 100%',
+  '놀라운 긍정의 혼돈 주문서 60%',
+  '긍정의 혼돈 주문서 50%',
+  '프리미엄 악세서리 공격력 주문서 100%',
+  '프리미엄 악세서리 마력 주문서 100%',
+  '프리미엄 펫장비 공격력 주문서 100%',
+  '프리미엄 펫장비 마력 주문서 100%',
+  '매지컬 한손무기 공격력 주문서 100%',
+  '매지컬 두손무기 공격력 주문서 100%',
+  '매지컬 한손무기 마력 주문서 100%',
+  '매지컬 두손무기 마력 주문서 100%',
+  '펫장비 순백의 주문서 100%',
+  '리턴 스크롤',
+]
 const presets = [
   ...common,
+  ...scrolls,
+  '주문의 흔적',
   '주문서',
   '순백의 주문서',
   '이노센트 주문서',
@@ -205,12 +227,28 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
   const [itemId, setItemId] = useState(draft.itemId ?? '')
   const item = data.items.find((i) => i.id === itemId)
   const purchase = !itemId
-  const [name, setName] = useState(gear?.name ?? '')
-  const [slot, setSlot] = useState(draft.slot ?? '')
-  const [memo, setMemo] = useState('')
-  const [amount, setAmount] = useState('')
+  const [receipt, setReceipt] = useState(draft.receipt)
+  const [world, setWorld] = useState(!!receipt?.world)
+  const [fee, setFee] = useState('')
+  const [showScrolls, setShowScrolls] = useState(false)
+  const [name, setName] = useState(gear?.name ?? receipt?.name ?? '')
+  const [slot, setSlot] = useState(draft.slot || receipt?.slot || '')
+  const [memo, setMemo] = useState(receipt?.memo ?? '')
+  const [amount, setAmount] = useState(receipt?.amount ?? '')
   const [expanded, expand] = useState(false)
-  const [date] = useState(() => dateInput(edit?.occurredAt ?? now()))
+  const [date, setDate] = useState(() =>
+    receipt ? (receipt.day ? receipt.day + 'T00:00:00' : '') : dateInput(edit?.occurredAt ?? now()),
+  )
+  function applyReceipt(result: Receipt) {
+    setReceipt(result)
+    if (!gear) setName(result.name)
+    if (!draft.slot) setSlot(result.slot)
+    setAmount(result.amount)
+    setDate(result.day ? result.day + 'T00:00:00' : '')
+    setMemo(result.memo)
+    setWorld(result.world)
+    setFee('')
+  }
   const [lines, setLines] = useState<Row[]>(() =>
     source?.costLine
       ? [
@@ -236,12 +274,20 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
       '',
   )
   function append(category: string) {
+    setShowScrolls(false)
     setLines((prev) => [
       ...prev,
       { id: uid(), category, unitPrice: '', quantity: '1', currency: 'MESO', description: '' },
     ])
   }
 
+  const charges: CostLine[] =
+    purchase && world && fee.trim()
+      ? [
+          ...lines,
+          { category: '월드통합 관세', currency: 'MP', quantity: '1', unitPrice: fee, description: '' },
+        ]
+      : lines
   const preview = gear ?? { name: name.trim() || '새 장비', slot: slot.trim() || '부위 선택', fields: {} }
   return (
     <EntryForm
@@ -249,7 +295,7 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
       title={edit ? '비용 수정' : copy ? '비용 복제' : purchase ? '장비 등록' : '비용 추가'}
       submitLabel="거래 저장"
       preview={
-        gear || purchase ? (
+        gear || (purchase && !receipt) ? (
           <>
             <GearTooltip item={preview} equipped={!!gear} />
             {gear && (gear.detail || Object.values(gear.fields).some(Boolean)) && (
@@ -272,12 +318,27 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
         return saveEquipmentCosts(data, {
           occurredAt,
           characterId: owner,
-          lines,
+          lines: charges,
           itemId: itemId || undefined,
-          purchase: purchase ? { name, slot, memo, amount } : undefined,
+          purchase: purchase ? { name, slot, memo, amount, world } : undefined,
         })
       }}
     >
+      {purchase && <AuctionInput onRead={applyReceipt} />}
+      {purchase && receipt && (
+        <div className="wide auction-result">
+          <img src={receipt.preview} alt="구매 내역 원본" />
+          {gear && gear.name !== receipt.name && (
+            <small className="negative" role="alert">
+              인식된 장비명 ‘{receipt.name}’과 선택한 장비가 다릅니다. 장비명을 확인하세요.
+            </small>
+          )}
+          <small className="muted">
+            {receipt.day ? '구매 시각은 00시로 설정했습니다.' : '구매일을 입력하세요.'} 저장 전 금액과
+            날짜를 확인하세요.
+          </small>
+        </div>
+      )}
       {!!draft.matches?.length && (
         <label className="wide">
           동일 장비 기록
@@ -332,7 +393,14 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
       </label>
       <label>
         발생 일시
-        <input required type="datetime-local" name="when" step={1} defaultValue={date} />
+        <input
+          required
+          type="datetime-local"
+          name="when"
+          step={1}
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+        />
       </label>
       {purchase && (
         <>
@@ -344,6 +412,23 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
               onChange={setAmount}
               steps
             />
+          </div>
+          <div className="wide auction-result">
+            <label className="auction-world">
+              <input type="checkbox" checked={world} onChange={(e) => setWorld(e.target.checked)} />
+              <b>W</b> 월드통합 구매
+            </label>
+            {world && (
+              <label>
+                관세 (MP)
+                <input
+                  placeholder="실제 결제한 MP · 선택"
+                  maxLength={60}
+                  value={fee}
+                  onChange={(e) => setFee(e.target.value)}
+                />
+              </label>
+            )}
           </div>
           <label className="wide cost-note">
             장비 메모 (선택)
@@ -373,10 +458,36 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
                 {c}
               </button>
             ))}
+            <button type="button" aria-expanded={showScrolls} onClick={() => setShowScrolls(!showScrolls)}>
+              <Plus aria-hidden />
+              주문서
+            </button>
             <button type="button" onClick={() => append('')}>
               <Plus size={13} aria-hidden />
               기타 비용
             </button>
+          </div>
+        )}
+        {showScrolls && (
+          <div className="cost-scrolls">
+            <button type="button" onClick={() => append('주문의 흔적')}>
+              주문의 흔적
+            </button>
+            <button type="button" onClick={() => append('놀라운 긍정의 혼돈 주문서 60%')}>
+              놀긍혼 60%
+            </button>
+            <button type="button" onClick={() => append('순백의 주문서 10%')}>
+              순백 10%
+            </button>
+            <select aria-label="주문서 종류" value="" onChange={(e) => append(e.target.value)}>
+              <option value="" disabled>
+                주문서 종류 선택
+              </option>
+              {scrolls.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+              <option value="주문서">기타 주문서 직접 입력</option>
+            </select>
           </div>
         )}
         <datalist id="cost-presets">
@@ -395,7 +506,7 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
           />
         ))}
       </div>
-      <CostTotals purchase={purchase ? amount : undefined} lines={lines} />
+      <CostTotals purchase={purchase ? amount : undefined} lines={charges} />
     </EntryForm>
   )
 }

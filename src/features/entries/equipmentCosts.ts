@@ -13,7 +13,7 @@ export type CostLine = {
 type EquipmentCosts = {
   characterId: string
   occurredAt: string
-  purchase?: { name: string; slot: string; memo: string; amount: string }
+  purchase?: { name: string; slot: string; memo: string; amount: string; world?: boolean }
   itemId?: string
   lines: CostLine[]
 }
@@ -90,7 +90,7 @@ export function saveEquipmentCosts(data: Data, args: EquipmentCosts): Data {
       type: 'purchase',
       amount: parseAmount(purchase.amount),
       currency: 'MESO',
-      category: '장비',
+      category: purchase.world ? '월드통합 구매' : '장비',
       description: '',
     })
   }
