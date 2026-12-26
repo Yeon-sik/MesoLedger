@@ -18,32 +18,88 @@ const profile = z.object({
   character_level: z.number(),
   character_image: z.string().nullish(),
 })
+const optionValue = z.union([z.string(), z.number()])
+const optionText = optionValue.transform(String).nullish()
+const optionFlag = z.union([optionValue, z.boolean()]).transform(String).nullish()
+const optionStats = z.record(z.string(), optionValue.nullable()).nullish()
+const comparisonItem = z.object({
+  item_equipment_slot: z.string().min(1),
+  item_name: z.string().min(1),
+  item_icon: z.string().nullish(),
+  starforce: optionText,
+  scroll_upgrade: optionText,
+  potential_option_grade: optionText,
+  additional_potential_option_grade: optionText,
+  potential_option_1: optionText,
+  potential_option_2: optionText,
+  potential_option_3: optionText,
+  additional_potential_option_1: optionText,
+  additional_potential_option_2: optionText,
+  additional_potential_option_3: optionText,
+  item_total_option: optionStats,
+  item_add_option: optionStats,
+  soul_name: z.string().nullish(),
+  soul_option: z.string().nullish(),
+})
+const windowItem = comparisonItem.extend({
+  item_equipment_part: z.string().nullish(),
+  cuttable_count: optionText,
+  equipment_level_increase: optionText,
+  item_base_option: optionStats,
+  item_etc_option: optionStats,
+  item_starforce_option: optionStats,
+  item_exceptional_option: optionStats,
+  starforce_scroll_flag: optionFlag,
+  scroll_upgradable_count: optionText,
+  scroll_resilience_count: optionText,
+  golden_hammer_flag: optionFlag,
+  potential_option_flag: optionFlag,
+  additional_potential_option_flag: optionFlag,
+})
 const equipment = z.object({
   preset_no: z.number().int().nullish(),
-  item_equipment: z
-    .array(
-      z.object({
-        item_equipment_slot: z.string().min(1),
-        item_name: z.string().min(1),
-        item_icon: z.string().nullish(),
-        starforce: z.string().nullish(),
-        scroll_upgrade: z.string().nullish(),
-        potential_option_grade: z.string().nullish(),
-        additional_potential_option_grade: z.string().nullish(),
-        potential_option_1: z.string().nullish(),
-        potential_option_2: z.string().nullish(),
-        potential_option_3: z.string().nullish(),
-        additional_potential_option_1: z.string().nullish(),
-        additional_potential_option_2: z.string().nullish(),
-        additional_potential_option_3: z.string().nullish(),
-        item_total_option: z.record(z.string(), z.union([z.string(), z.number()])).nullish(),
-        item_add_option: z.record(z.string(), z.union([z.string(), z.number()])).nullish(),
-        soul_name: z.string().nullish(),
-        soul_option: z.string().nullish(),
-      }),
-    )
-    .max(100),
+  item_equipment: z.array(comparisonItem).max(100),
 })
+const windowEquipment = equipment.extend({ item_equipment: z.array(windowItem).max(100) })
+
+function tooltipStats(stats) {
+  return Object.fromEntries(
+    Object.entries(stats ?? {})
+      .filter(([, value]) => value != null && value !== '')
+      .map(([key, value]) => [key, String(value)]),
+  )
+}
+
+function gearDetail(item) {
+  const { base_equipment_level: level, ...base } = tooltipStats(item.item_base_option)
+  const lines = (prefix) => [1, 2, 3].map((n) => item[prefix + n]).filter(Boolean)
+  return {
+    part: item.item_equipment_part ?? '',
+    ...(item.cuttable_count && /^\d+$/.test(item.cuttable_count) && Number(item.cuttable_count) < 255
+      ? { cuttableCount: item.cuttable_count }
+      : {}),
+    level: level ?? '',
+    levelIncrease: item.equipment_level_increase ?? '',
+    base,
+    add: tooltipStats(item.item_add_option),
+    etc: tooltipStats(item.item_etc_option),
+    starforceOption: tooltipStats(item.item_starforce_option),
+    exceptional: tooltipStats(item.item_exceptional_option),
+    total: tooltipStats(item.item_total_option),
+    starforce: item.starforce ?? '',
+    starforceScrollFlag: item.starforce_scroll_flag ?? '',
+    scrollUpgrade: item.scroll_upgrade ?? '',
+    scrollUpgradableCount: item.scroll_upgradable_count ?? '',
+    scrollResilienceCount: item.scroll_resilience_count ?? '',
+    goldenHammerFlag: item.golden_hammer_flag ?? '',
+    potentialGrade: item.potential_option_grade ?? '',
+    potentialFlag: item.potential_option_flag ?? '',
+    potential: lines('potential_option_'),
+    additionalPotentialGrade: item.additional_potential_option_grade ?? '',
+    additionalPotentialFlag: item.additional_potential_option_flag ?? '',
+    additionalPotential: lines('additional_potential_option_'),
+  }
+}
 const cashItems = z
   .array(
     z.object({
@@ -123,7 +179,11 @@ export async function lookup(body, key, request = fetch, signal) {
   if (profileOnly) return { profile: character }
   const frames = []
   for (const day of ['', ...dates.sort().reverse()]) {
-    const response = await get('character/item-equipment', day ? { ocid, date: day } : { ocid }, equipment)
+    const response = await get(
+      'character/item-equipment',
+      day ? { ocid, date: day } : { ocid },
+      equipmentWindow ? windowEquipment : equipment,
+    )
     frames.push({
       day,
       preset: response?.preset_no ?? null,
@@ -131,7 +191,7 @@ export async function lookup(body, key, request = fetch, signal) {
         response?.item_equipment.map((item) => {
           const stats = (o) =>
             Object.entries(o ?? {})
-              .filter(([, v]) => v !== '0')
+              .filter(([, v]) => v != null && v !== '0')
               .sort(([a], [b]) => a.localeCompare(b))
               .map(([k, v]) => k + ' ' + v)
               .join(' · ')
@@ -144,7 +204,7 @@ export async function lookup(body, key, request = fetch, signal) {
             slot: item.item_equipment_slot,
             name: item.item_name,
             icon: item.item_icon,
-            ...(equipmentWindow && { grade: item.potential_option_grade }),
+            ...(equipmentWindow && { grade: item.potential_option_grade, detail: gearDetail(item) }),
             fields: {
               스타포스: item.starforce ?? '',
               '주문서 강화': item.scroll_upgrade ?? '',

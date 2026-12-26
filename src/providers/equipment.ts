@@ -1,9 +1,36 @@
 import { z } from 'zod'
+const stats = z.record(z.string(), z.string())
+const detailSchema = z.object({
+  part: z.string(),
+  cuttableCount: z.string().optional(),
+  level: z.string(),
+  levelIncrease: z.string(),
+  base: stats,
+  add: stats,
+  etc: stats,
+  starforceOption: stats,
+  exceptional: stats,
+  total: stats,
+  starforce: z.string(),
+  starforceScrollFlag: z.string(),
+  scrollUpgrade: z.string(),
+  scrollUpgradableCount: z.string(),
+  scrollResilienceCount: z.string(),
+  goldenHammerFlag: z.string(),
+  potentialGrade: z.string(),
+  potentialFlag: z.string(),
+  potential: z.array(z.string()).max(3),
+  additionalPotentialGrade: z.string(),
+  additionalPotentialFlag: z.string(),
+  additionalPotential: z.array(z.string()).max(3),
+})
+export type GearDetail = z.infer<typeof detailSchema>
 const item = z.object({
   slot: z.string(),
   name: z.string(),
   icon: z.string().nullish(),
   grade: z.string().nullish(),
+  detail: detailSchema.optional(),
   fields: z.record(z.string(), z.string()),
 })
 const profileText = z.string().trim().min(1).max(40)
@@ -28,7 +55,7 @@ export const resultSchema = profileResultSchema.extend({
 })
 export type Gear = z.infer<typeof item>
 
-const statNames: Record<string, string> = {
+export const statNames: Record<string, string> = {
   str: 'STR',
   dex: 'DEX',
   int: 'INT',
@@ -49,7 +76,7 @@ const statNames: Record<string, string> = {
   equipment_level_decrease: '착용 레벨 감소',
   exceptional_upgrade: '익셉셔널 강화',
 }
-const percent = new Set([
+export const percent = new Set([
   'all_stat',
   'boss_damage',
   'damage',
