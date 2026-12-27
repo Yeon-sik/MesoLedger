@@ -26,7 +26,7 @@ import { gearName } from './historyCosts'
 import { holdingPeriods } from './historyPeriod'
 import { RosterButton } from './RosterImport'
 import { useBookScope } from '../../components/BookScope'
-import type { Gear, NexonProfile } from '../../providers/equipment'
+import { gearLevel, type Gear, type NexonProfile } from '../../providers/equipment'
 import { EquipmentCostDialog, type CostDraft } from './EquipmentCostDialog'
 import { ExpenseBreakdown } from './ExpenseBreakdown'
 import './gear.css'
@@ -122,7 +122,10 @@ function AssetCard({
         <GearStage slot={item.slot} name={item.name} icon={equipped?.icon} />
         <div>
           <div className="row">
-            <small className="muted">{item.slot}</small>
+            <small className="muted">
+              {item.slot}
+              {item.equipmentLevel && ' · Lv. ' + item.equipmentLevel}
+            </small>
             <span className="badge">{statusText[state.status]}</span>
           </div>
           <h2>{item.name}</h2>
@@ -329,7 +332,7 @@ export function Items(props: PageProps) {
   const activeRoster = roster.filter((c) => !c.archived)
   const active = activeRoster.length === 1 ? activeRoster[0] : undefined
   const [liveItems, setLiveItems] = useState<Gear[]>([])
-  // Match only the live visual, never auto-link a purchase or save a character snapshot.
+  // A live match can supply a visual and a level hint, never a purchase or a character snapshot.
   function equipped({ item, state }: Asset) {
     if (state.status !== 'held' || state.characterId !== active?.id) return
     return liveItems.find((g) => g.slot === item.slot && g.name === item.name)
@@ -547,6 +550,10 @@ export function Items(props: PageProps) {
         <HistoryImport
           {...props}
           save={save}
+          liveLevel={(itemId) => {
+            const asset = assets.find((a) => a.item.id === itemId)
+            return asset && gearLevel(equipped(asset))
+          }}
           roster={tracked ? data.characters.filter((c) => !c.archived) : activeRoster}
           equipment={
             tracked && {

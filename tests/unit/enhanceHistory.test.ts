@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { expect, it } from 'vitest'
 import { parseHistory } from '../../src/providers/enhanceHistory'
+import { estimateEnhancement } from '../../src/domain/enhancementEstimate'
 
 const character = { name: '단풍A', world: '루나' }
 const row = {
@@ -95,7 +96,7 @@ it.each([
       ],
     }
     const { events } = await parseHistory([page], character)
-    expect(events.map((e) => e.suggestedMeso)).toEqual([normal, additional])
+    expect(events.map((e) => estimateEnhancement(e).amount)).toEqual([normal, additional])
     expect(events[1].category).toMatch(/에디셔널/)
   },
 )
@@ -108,7 +109,12 @@ it('소울 잠재능력 단가는 증폭 단계와 무관하다', async () => {
     soul_potential_amplified_grade: i + 1,
   }))
   const { events } = await parseHistory([{ soul_potential_history: rows }], character)
-  expect(events.map((e) => e.suggestedMeso)).toEqual(['20000000', '40000000', '65000000', '88000000'])
+  expect(events.map((e) => estimateEnhancement(e).amount)).toEqual([
+    '20000000',
+    '40000000',
+    '65000000',
+    '88000000',
+  ])
   expect(events[1].description).toMatch(/소울.*에픽.*증폭 2단계/)
 })
 
@@ -135,10 +141,10 @@ it('등급 상승, 예외 무기, 불명확한 종류·등급·레벨이나 큐�
     character,
   )
   expect(events).toHaveLength(potential_history.length + 2)
-  expect(events.every((e) => e.suggestedMeso === undefined)).toBe(true)
+  expect(events.every((e) => estimateEnhancement(e).amount === undefined)).toBe(true)
 })
 
-it('첫 옵션 등급이 바뀌면 이전 비용을 추정하지 않는다', async () => {
+it('일반과 에디셔널은 첫 옵션의 재설정 전 등급을 쓰고 소울의 등급 변경은 직접 확인한다', async () => {
   const before = [{ grade: '에픽', value: '원본 옵션' }]
   const after = [{ grade: '유니크', value: '새 옵션' }]
   const base = { ...row, item_level: 200, potential_type: '잠재능력', potential_option_grade: '유니크' }
@@ -169,7 +175,7 @@ it('첫 옵션 등급이 바뀌면 이전 비용을 추정하지 않는다', asy
     character,
   )
   expect(events).toHaveLength(3)
-  expect(events.every((e) => e.suggestedMeso === undefined)).toBe(true)
+  expect(events.map((e) => estimateEnhancement(e).amount)).toEqual(['18000000', '30800000', undefined])
   expect(JSON.stringify(events)).not.toContain('옵션')
 })
 

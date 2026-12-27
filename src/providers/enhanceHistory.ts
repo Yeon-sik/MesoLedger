@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import type { Pricing, PricingEvent } from '../domain/enhancementEstimate'
+import { applied, standardResource, starforcePricing } from './starforcePricing'
 
 const histories = {
   starforce_history: 'starforce',
@@ -8,16 +10,14 @@ const histories = {
 } as const
 type Kind = (typeof histories)[keyof typeof histories]
 
-export type EnhanceEvent = {
+export type EnhanceEvent = PricingEvent & {
   fingerprint: string
   name: string
   world?: string
   target: string
   equipmentPart?: string
-  occurredAt: string
   category: string
   description: string
-  suggestedMeso?: string
   kind: Kind
 }
 
@@ -49,6 +49,9 @@ const record = z.object({
   upgrade_item: optional,
   protect_shield: optional,
   destroy_defence: optional,
+  superior_item_flag: optional,
+  event_field_flag: optional,
+  starforce_event_list: z.unknown().optional(),
   cube_type: optional,
   potential_type: optional,
   item_level: count,
@@ -67,48 +70,32 @@ const record = z.object({
 })
 type RecordData = z.infer<typeof record>
 
-// Published prices for one roll, not proof of a payment. Columns follow the current grade.
-const grades = ['레어', '에픽', '유니크', '레전드리']
-// https://maplestory.nexon.com/News/Update/737
-const potential = [
-  [4_000_000, 16_000_000, 34_000_000, 40_000_000],
-  [4_250_000, 17_000_000, 36_125_000, 42_500_000],
-  [4_500_000, 18_000_000, 38_250_000, 45_000_000],
-  [5_000_000, 20_000_000, 42_500_000, 50_000_000],
-]
-// https://maplestory.nexon.com/News/Update/746
-const additional = [
-  [9_750_000, 27_300_000, 66_300_000, 78_000_000],
-  [10_375_000, 29_050_000, 70_550_000, 83_000_000],
-  [11_000_000, 30_800_000, 74_800_000, 88_000_000],
-  [12_250_000, 34_300_000, 83_300_000, 98_000_000],
-]
-// https://maplestory.nexon.com/News/Update/813
-const soul = [20_000_000, 40_000_000, 65_000_000, 88_000_000]
-
-function unitPrice(kind: Kind, row: RecordData) {
-  if (kind !== 'potential' && kind !== 'soul-potential') return
-  if (row.upgrade_guarantee || /등급.*(?:상승|업)|승급|rank.?up/i.test(row.item_upgrade_result ?? ''))
-    return
-  const prefix =
-    kind === 'soul-potential'
-      ? 'soul_potential'
-      : row.potential_type === '에디셔널 잠재능력'
-        ? 'additional_potential'
-        : 'potential'
+function pricingFor(kind: Kind, row: RecordData): Pricing {
+  if (kind === 'starforce') return starforcePricing(row)
+  if (kind === 'cube') return { kind: 'manual', reason: '큐브와 특수 재화는 메소로 환산하지 않습니다.' }
+  const soul = kind === 'soul-potential'
+  const additional = row.potential_type === '에디셔널 잠재능력'
+  if (!soul && !additional && row.potential_type !== '잠재능력')
+    return { kind: 'manual', reason: '잠재능력 재설정 종류를 확인하세요.' }
+  const prefix = soul ? 'soul_potential' : additional ? 'additional_potential' : 'potential'
   const before = row[`before_${prefix}_option`]
   const after = row[`after_${prefix}_option`]
-  if (before && after && before !== after) return
-  if (kind === 'soul-potential') return soul[grades.indexOf(row.soul_potential_grade ?? '')]?.toString()
-  const level = row.item_level
-  if (!level || level > 300) return
-  // Zero's under-200 weapons changed pricing. https://maplestory.nexon.com/News/Update/818
-  if (level < 200 && /태도|대검|라즐리|라피스/.test(row.target_item + row.item_equipment_part)) return
-  const band = [159, 199, 249, 300].findIndex((limit) => level <= limit)
-  if (row.potential_type === '잠재능력')
-    return potential[band][grades.indexOf(row.potential_option_grade ?? '')]?.toString()
-  if (row.potential_type === '에디셔널 잠재능력')
-    return additional[band][grades.indexOf(row.additional_potential_option_grade ?? '')]?.toString()
+  const changed =
+    row.upgrade_guarantee ||
+    /등급.*(?:상승|업)|승급|rank.?up/i.test(row.item_upgrade_result ?? '') ||
+    (before && after && before !== after)
+  // The first option of regular and additional potential has the equipment grade.
+  // Never charge the newly reached grade on an upgrade.
+  if (changed && (!before || soul))
+    return { kind: 'manual', reason: '등급 상승 전 단가를 확인하고 금액을 직접 입력하세요.' }
+  const grade = soul
+    ? row.soul_potential_grade
+    : before || (additional ? row.additional_potential_option_grade : row.potential_option_grade)
+  return {
+    kind: soul ? 'soul' : additional ? 'additional' : 'potential',
+    grade: grade ?? '',
+    zeroWeapon: /태도|대검|라즐리|라피스/.test(row.target_item + (row.item_equipment_part ?? '')),
+  }
 }
 
 function describe(kind: Kind, row: RecordData) {
@@ -118,14 +105,14 @@ function describe(kind: Kind, row: RecordData) {
     const resource = row.upgrade_item
     category = '스타포스'
     parts.push(category)
-    if (resource && !['없음', '미사용'].includes(resource)) {
+    if (resource && !standardResource(resource)) {
       parts.push(resource)
       if (resource.length <= 50) category = resource
     }
     const { before_starforce_count: before, after_starforce_count: after } = row
     if (before != null || after != null) parts.push(`${before ?? '?'}성 → ${after ?? '?'}성`)
-    if (row.destroy_defence === '사용') parts.push('파괴 방지')
-    if (row.protect_shield === '사용') parts.push('프로텍트 실드')
+    if (applied(row.destroy_defence)) parts.push('파괴 방지')
+    if (applied(row.protect_shield)) parts.push('프로텍트 실드')
   } else if (kind === 'soul-potential') {
     category = '소울 잠재능력 재설정'
     parts.push(category)
@@ -147,8 +134,12 @@ function describe(kind: Kind, row: RecordData) {
   }
   if (row.item_upgrade_result) parts.push(row.item_upgrade_result)
   if (row.upgrade_guarantee) parts.push('확정 등급 상승')
-  const suggestedMeso = unitPrice(kind, row)
-  return { category, description: parts.join(' · '), ...(suggestedMeso && { suggestedMeso }) }
+  return {
+    category,
+    description: parts.join(' · '),
+    ...(row.item_level && { itemLevel: row.item_level }),
+    pricing: pricingFor(kind, row),
+  }
 }
 
 async function hash(kind: Kind, id: string) {

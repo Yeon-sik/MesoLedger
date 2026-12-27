@@ -1,39 +1,45 @@
 import { useMemo, useState } from 'react'
 import type { Character } from '../../domain/model'
-import { formatAmount, parseAmount } from '../../domain/money'
+import { parseEquipmentLevel } from '../../domain/enhancementEstimate'
+import { formatAmount } from '../../domain/money'
 import type { parseHistory } from '../../providers/enhanceHistory'
 import { kstTime } from '../../providers/privateHistory'
 import { EntryForm, type EditorProps } from './controls'
 import { saveHistoryCosts } from './historyCosts'
 import type { HistoryTarget } from './historyPeriod'
 import { HistoryTargetSummary } from './HistoryTargetSummary'
-import { canSelectTogether, prepareHistory, type ReviewRow } from './historyReviewData'
+import { EstimateSettings, HistoryPrice } from './HistoryEstimates'
+import {
+  canSelectTogether,
+  cost,
+  historyEntry,
+  prepareHistory,
+  priceRow,
+  type ReviewRow,
+  type ReviewSettings,
+} from './historyReviewData'
 import { Paged } from './Pager'
-
-function cost(input: string) {
-  if (!input.trim()) return '0'
-  try {
-    const amount = parseAmount(input)
-    return amount === '0' ? null : amount
-  } catch {
-    return null
-  }
-}
 
 export function HistoryReview({
   review,
   character,
   target,
+  liveLevel,
   back,
   ...props
 }: EditorProps & {
   review: Awaited<ReturnType<typeof parseHistory>>
   character: Character
   target?: HistoryTarget
+  liveLevel?: (itemId: string) => number | undefined
   back: () => void
 }) {
-  const [initial] = useState(() => prepareHistory(props.data, character.id, review.events, target))
+  const [initial] = useState(() =>
+    prepareHistory(props.data, character.id, review.events, target, liveLevel),
+  )
   const [rows, setRows] = useState(initial.rows)
+  const [settings, setSettings] = useState(initial.settings)
+  const [confirmedEstimate, setConfirmedEstimate] = useState(false)
   const { counts } = initial
   const skipped = Object.entries({
     '구매 전': counts.beforePurchase,
@@ -48,8 +54,14 @@ export function HistoryReview({
     .join(' · ')
   const [confirmedWorld, setConfirmedWorld] = useState(false)
   const selected = rows.filter((row) => row.enabled)
-  const canFill = (row: ReviewRow) => row.enabled && !row.price.trim() && !!row.event.suggestedMeso
-  const fillCount = selected.filter(canFill).length
+  const automatic = selected.filter((row) => !row.edited && row.estimate?.amount)
+  const autoTotal = automatic.reduce((total, row) => total + BigInt(row.price), 0n)
+  const canRestore = (row: ReviewRow) => row.enabled && !row.price.trim() && !!row.estimate?.amount
+  const restoreCount = selected.filter(canRestore).length
+  const invalidLevel = selected.some((row) => {
+    const level = settings.levels.get(row.itemId)?.value
+    return level && !parseEquipmentLevel(level)
+  })
   const prices = selected.map((row) => cost(row.price))
   const total = prices.reduce<bigint>((sum, price) => sum + BigInt(price ?? 0), 0n)
   const invalid = prices.includes(null)
@@ -63,27 +75,35 @@ export function HistoryReview({
       counts.set(category, (counts.get(category) ?? 0) + 1)
     return Array.from(counts, ([label, n]) => label + ' ' + n + '건').join(' · ')
   }, [initial])
-  function change(row: ReviewRow, patch: Partial<Pick<ReviewRow, 'itemId' | 'enabled' | 'price'>>) {
-    setRows((prev) => prev.map((r) => (r === row ? { ...r, ...patch } : r)))
+  function replace(next: ReviewRow[]) {
+    setRows(next)
+    setConfirmedEstimate(false)
+  }
+
+  function recalculate(next: ReviewSettings) {
+    setSettings(next)
+    replace(rows.map((row) => priceRow(row, next)))
+  }
+
+  function change(
+    row: ReviewRow,
+    patch: Partial<Pick<ReviewRow, 'itemId' | 'enabled' | 'price' | 'edited'>>,
+  ) {
+    replace(rows.map((r) => (r === row ? priceRow({ ...r, ...patch }, settings) : r)))
   }
   return (
     <EntryForm
       {...props}
       title={target ? '이 장비에 강화 내역을 적용할까요?' : '강화 내역 확인'}
       submitLabel={selected.length + (target ? '건 이 장비에 적용' : '건 장부에 등록')}
-      submitDisabled={!selected.length || invalid || (missingWorld && !confirmedWorld)}
-      apply={() =>
-        saveHistoryCosts(
-          props.data,
-          character.id,
-          selected.map(({ event, itemId, price }) => ({
-            event,
-            itemId,
-            amount: price.trim() || '0',
-          })),
-          target,
-        )
+      submitDisabled={
+        !selected.length ||
+        invalid ||
+        invalidLevel ||
+        (automatic.length > 0 && !confirmedEstimate) ||
+        (missingWorld && !confirmedWorld)
       }
+      apply={() => saveHistoryCosts(props.data, character.id, selected.map(historyEntry), target)}
     >
       {target && (
         <div className="wide">
@@ -128,21 +148,18 @@ export function HistoryReview({
           </small>
         )}
         {!!rows.length && (
-          <p>넥슨은 실제 차감액을 제공하지 않습니다. 메소를 비워 두면 사용 기록만 남깁니다.</p>
+          <p>
+            예상액은 실제 차감액과 다를 수 있습니다. 금액을 고치거나 비워서 사용 기록만 남길 수 있습니다.
+          </p>
         )}
-        {rows.some((row) => row.event.suggestedMeso) && (
-          <small>
-            참고 단가는 잠재능력 1회 기준입니다. 할인, 등급 상승, 묶음 재설정 여부를 확인한 뒤 실제
-            지출액으로 수정하세요.
-          </small>
-        )}
+        <EstimateSettings settings={settings} update={recalculate} rows={rows} targeted={!!target} />
         {!!rows.length && (
           <div className="actions">
             <button
               type="button"
               disabled={!rows.some(canSelectTogether)}
               onClick={() =>
-                setRows(rows.map((row) => (canSelectTogether(row) ? { ...row, enabled: true } : row)))
+                replace(rows.map((row) => (canSelectTogether(row) ? { ...row, enabled: true } : row)))
               }
             >
               {target ? '겹치지 않는 후보 선택' : '자동 연결된 기록 선택'}
@@ -150,20 +167,38 @@ export function HistoryReview({
             <button
               type="button"
               disabled={!selected.length}
-              onClick={() => setRows(rows.map((row) => ({ ...row, enabled: false })))}
+              onClick={() => replace(rows.map((row) => ({ ...row, enabled: false })))}
             >
               전체 해제
             </button>
-            {fillCount > 1 && (
+            {automatic.length > 1 && (
               <button
                 type="button"
                 onClick={() =>
-                  setRows(
-                    rows.map((row) => (canFill(row) ? { ...row, price: row.event.suggestedMeso! } : row)),
+                  replace(
+                    rows.map((row) =>
+                      row.enabled && row.estimate?.amount && !row.edited
+                        ? { ...row, price: '', edited: true }
+                        : row,
+                    ),
                   )
                 }
               >
-                선택한 빈칸 {fillCount}건에 참고 단가 입력
+                선택한 예상액 {automatic.length}건 비우기
+              </button>
+            )}
+            {restoreCount > 1 && (
+              <button
+                type="button"
+                onClick={() =>
+                  replace(
+                    rows.map((row) =>
+                      canRestore(row) ? priceRow({ ...row, edited: false }, settings) : row,
+                    ),
+                  )
+                }
+              >
+                선택한 빈칸 {restoreCount}건 예상액 복원
               </button>
             )}
           </div>
@@ -176,8 +211,7 @@ export function HistoryReview({
         {(slice) => (
           <div className="wide history-events">
             {slice.map((row) => {
-              const { event, itemId, choices, duplicate, enabled, price } = row
-              const bad = cost(price) === null
+              const { event, itemId, choices, duplicate, enabled } = row
               return (
                 <section
                   className="history-event"
@@ -262,32 +296,13 @@ export function HistoryReview({
                         </label>
                       )}
                       {itemId && (
-                        <div className="history-price">
-                          <label>
-                            사용 메소
-                            <input
-                              autoComplete="off"
-                              maxLength={60}
-                              value={price}
-                              placeholder="사용 기록만"
-                              disabled={!!target && !enabled && !canSelectTogether(row)}
-                              aria-invalid={bad}
-                              onChange={(e) => change(row, { price: e.target.value, enabled: true })}
-                            />
-                          </label>
-                          {event.suggestedMeso && (
-                            <button
-                              type="button"
-                              disabled={!!target && !enabled && !canSelectTogether(row)}
-                              onClick={() => change(row, { price: event.suggestedMeso, enabled: true })}
-                            >
-                              참고 단가 {formatAmount(event.suggestedMeso, 'compact')} 입력
-                            </button>
-                          )}
-                        </div>
-                      )}
-                      {bad && (
-                        <small className="negative">양의 정수나 1억 5000만 형식으로 입력하세요.</small>
+                        <HistoryPrice
+                          row={row}
+                          disabled={!enabled && !canSelectTogether(row)}
+                          edit={(price) =>
+                            change(row, { edited: price !== undefined, price: price ?? '', enabled: true })
+                          }
+                        />
                       )}
                     </>
                   )}
@@ -311,6 +326,16 @@ export function HistoryReview({
           선택 {selected.length}건 · 사용 기록만 {prices.filter((v) => v === '0').length}건 ·{' '}
           {invalid ? '금액 확인 필요' : formatAmount(total) + ' 메소'}
         </strong>
+        {automatic.length > 0 && (
+          <label>
+            <input
+              type="checkbox"
+              checked={confirmedEstimate}
+              onChange={(e) => setConfirmedEstimate(e.target.checked)}
+            />
+            자동 계산한 {automatic.length}건의 예상 비용 {formatAmount(autoTotal)} 메소를 확인했습니다.
+          </label>
+        )}
         {missingWorld && (
           <label>
             <input

@@ -3,7 +3,12 @@ import { calculate } from '../../src/domain/ledger'
 import { parseHistory, type EnhanceEvent } from '../../src/providers/enhanceHistory'
 import { saveHistoryCosts } from '../../src/features/entries/historyCosts'
 import { heldDuring, holdingPeriods, historyRange } from '../../src/features/entries/historyPeriod'
-import { canSelectTogether, prepareHistory } from '../../src/features/entries/historyReviewData'
+import {
+  canSelectTogether,
+  historyEntry,
+  prepareHistory,
+  priceRow,
+} from '../../src/features/entries/historyReviewData'
 import { portfolio } from '../../src/features/entries/portfolio'
 import { day, fixture, item, record, register } from './ledger-fixtures'
 
@@ -16,6 +21,7 @@ function event(id: string, at: string, extra: Partial<EnhanceEvent> = {}): Enhan
     world: '별빛',
     target: '가상장비',
     kind: 'starforce',
+    pricing: { kind: 'starforce', stars: 17, safeguard: false, eventDiscount: 0 },
     category: '스타포스',
     description: '성공',
     occurredAt: at,
@@ -141,9 +147,67 @@ it('넥슨 장비 분류를 비교에만 사용하고 실제 지출액이 없는
   )
   const row = prepareHistory(data, owner, parsed.events, target()).rows[0]
   expect(row.event.equipmentPart).toBe('반지')
-  expect(row.event.suggestedMeso).toBeUndefined()
+  expect(row.estimate?.amount).toBeUndefined()
+  expect(row.price).toBe('')
   const applied = saveHistoryCosts(data, owner, [{ event: row.event, itemId, amount: '0' }], target())
   expect(calculate(applied).items[0].cost).toBe(150000000n)
   expect(applied.transactions.at(-1)).toMatchObject({ category: '블랙 큐브', amount: '0' })
   expect(JSON.stringify(applied)).not.toMatch(/private-id|equipmentPart|item_equipment_part/)
+})
+
+it('등록한 레벨, 보유 기간 안에서 유일한 이력 레벨, 같은 착용 장비 순서로 자동 계산한다', () => {
+  const { data, owner, itemId, target } = purchase()
+  const attempt = event('a', '2025-07-01T02:00:00.000Z')
+  const potential = event('b', '2025-07-01T00:00:00.000Z', {
+    kind: 'potential',
+    itemLevel: 160,
+    pricing: { kind: 'potential', grade: '에픽', zeroWeapon: false },
+  })
+  const earlier = {
+    ...potential,
+    fingerprint: 'c'.repeat(64),
+    occurredAt: '2024-01-01T00:00:00.000Z',
+    itemLevel: 120,
+  }
+  const lookup = (id: string) => (id === itemId ? 250 : undefined)
+  const review = (events: EnhanceEvent[]) => prepareHistory(data, owner, events, target(), lookup)
+  expect(review([attempt]).rows[0].price).toBe('255250300')
+  const inferred = review([attempt, potential, earlier])
+  expect(inferred.rows.map((row) => row.price)).toEqual(['66913100', '17000000'])
+  expect(inferred.rows.every((row) => !row.enabled)).toBe(true)
+  expect(inferred.settings.levels.get(itemId)?.source).toBe('강화 이력')
+  const conflict = review([
+    attempt,
+    potential,
+    { ...potential, fingerprint: 'd'.repeat(64), itemLevel: 150 },
+  ])
+  expect(conflict.rows[0].price).toBe('')
+  data.items[0].equipmentLevel = 200
+  expect(review([attempt, potential]).rows.map((row) => row.price)).toEqual(['130688600', '17000000'])
+})
+
+it('동명 장비를 직접 고르면 그 장비의 레벨로만 계산하고 수정한 금액과 빈칸은 유지한다', () => {
+  const { data, owner, itemId } = purchase()
+  const second = item(data)
+  record(data, 'purchase', '110000000', { ...second, occurredAt: day(2) })
+  data.items[0].equipmentLevel = 160
+  data.items[1].equipmentLevel = 200
+  const {
+    rows: [row],
+    settings,
+  } = prepareHistory(data, owner, [event('b', '2025-07-01T00:00:00.000Z')])
+  expect(row.estimate).toBeUndefined()
+  expect(row.price).toBe('')
+  expect(canSelectTogether(row)).toBe(false)
+  const first = priceRow({ ...row, itemId }, settings)
+  expect(first.price).toBe('66913100')
+  const other = priceRow({ ...first, ...second }, settings)
+  expect(other.price).toBe('130688600')
+  expect(historyEntry(other).event.description).toContain('등록 시 예상 130,688,600 메소')
+  for (const price of ['', '1억 500만']) {
+    const edited = priceRow({ ...first, ...second, edited: true, price }, settings)
+    expect(edited.price).toBe(price)
+    expect(historyEntry(edited).amount).toBe(price || '0')
+    expect(historyEntry(edited).event.description).not.toContain('등록 시 예상')
+  }
 })

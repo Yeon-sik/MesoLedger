@@ -23,12 +23,12 @@ function star(id: string, clock: string, target = weapon, name = '유월') {
     item_upgrade_result: '성공',
   }
 }
-async function restore(page: Page, data: Data) {
+async function restore(page: Page, data: Data | string) {
   await page.goto('app/settings/')
   await page.getByLabel('JSON 복원').setInputFiles({
     name: 'equipment.json',
     mimeType: 'application/json',
-    buffer: Buffer.from(exportBackup(data)),
+    buffer: Buffer.from(typeof data === 'string' ? data : exportBackup(data)),
   })
   await button(page, '교체하여 복원').click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -57,10 +57,25 @@ test('조회한 장비의 구매부터 보유 기간 대조, 명시적 비용 �
   const calls = await mockNexon(page, (path, url) => {
     if (path === 'character/basic') return profile('유월', '별빛')
     if (path === 'character/item-equipment')
-      return { item_equipment: [{ item_equipment_slot: '무기', item_name: weapon, starforce: '18' }] }
+      return {
+        item_equipment: [
+          {
+            item_equipment_slot: '무기',
+            item_name: weapon,
+            starforce: '18',
+            item_base_option: { base_equipment_level: '200' },
+          },
+        ],
+      }
     if (!path.startsWith('history/')) return
     expect(url.searchParams.get('date')).toBe(today)
-    const after = star('private-win', '12:00:01')
+    const after = {
+      ...star('private-win', '12:00:01'),
+      starforce_event_list: [
+        { destroy_decrease_rate: '30', starforce_event_range: '15,16,17,18,19,20,21' },
+        { cost_discount_rate: '30', starforce_event_range: '0~29' },
+      ],
+    }
     if (path === 'history/starforce')
       return {
         starforce_history: [
@@ -93,6 +108,7 @@ test('조회한 장비의 구매부터 보유 기간 대조, 명시적 비용 �
   await button(page, '장비 등록').click()
   const modal = page.getByRole('dialog')
   await expect(modal.getByLabel('아이템명')).toHaveValue(weapon)
+  await expect(modal.getByLabel('장비 레벨')).toHaveValue('200')
   await modal.getByLabel('발생 일시').fill(purchaseDay + 'T12:00:00')
   await modal.getByLabel('금액', { exact: true }).fill('30억')
   await button(page, '거래 저장').click()
@@ -111,11 +127,22 @@ test('조회한 장비의 구매부터 보유 기간 대조, 명시적 비용 �
   await expect(modal).not.toContainText('private-')
   await expect(modal.getByRole('checkbox', { checked: true })).toHaveCount(0)
   await expect(button(page, '0건 이 장비에 적용')).toBeDisabled()
+  const starSection = modal.getByRole('region', { name: weapon + ' 스타포스' })
+  await expect(starSection).toContainText('이벤트 30% 할인')
+  await expect(starSection.getByLabel('사용 메소')).toHaveValue('91482020')
+  await expect(modal.getByLabel('장비 레벨')).toHaveValue('200')
+  await expect(modal).toContainText('적용 후 원가 3,000,000,000 메소')
   await button(page, '겹치지 않는 후보 선택').click()
+  await expect(modal).toContainText('적용 후 원가 3,091,482,020 메소')
+  await modal.getByLabel('장비 레벨').fill('160')
+  await expect(starSection.getByLabel('사용 메소')).toHaveValue('46839170')
   await modal
     .getByRole('region', { name: weapon + ' 스타포스' })
     .getByLabel('사용 메소')
     .fill('2500만')
+  await modal.getByLabel('장비 레벨').fill('250')
+  await expect(starSection.getByLabel('사용 메소')).toHaveValue('2500만')
+  await expect(starSection).toContainText('예상 178,675,210 메소')
   await expect(modal).toContainText('적용 후 원가 3,025,000,000 메소')
   await expect(modal.getByRole('status')).toContainText('사용 기록만 1건')
   const apply = button(page, '2건 이 장비에 적용')
@@ -142,6 +169,8 @@ test('조회한 장비의 구매부터 보유 기간 대조, 명시적 비용 �
   expect(text).not.toContain(personalKey)
   expect(text).not.toMatch(/private-|item_equipment_part|다른 무기/)
   const book = JSON.parse(text) as Data
+  expect(book.items[0].equipmentLevel).toBe(200)
+  expect(text).not.toMatch(/starforce_event_list|등록 시 예상|base_equipment_level|cost_discount_rate/)
   expect(book.transactions).toHaveLength(3)
   expect(book.transactions.every((t) => t.itemId === book.items[0].id)).toBe(true)
   expect(
@@ -268,5 +297,84 @@ test('조회 기한이 지난 장비는 JSON으로만 대조하고 기록한 재
   await button(page, '이 장비 강화 내역 대조').click()
   await readFileHistory(page, [entry])
   await expect(modal).toContainText('이미 등록 1건')
+  expect(calls).toHaveLength(0)
+})
+
+test('기존 장비의 레벨과 할인을 보완하고 재확인한 예상액만 기록해 백업 복원 후에도 중복을 막는다', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  const data = fixture()
+  const gear = item(data)
+  record(data, 'purchase', '100000000', { ...gear, occurredAt: time('09:00:00') })
+  const calls = await mockNexon(page)
+  await restore(page, data)
+  const attempt = {
+    ...star('private-estimate', '12:00:00', '가상 장비'),
+    before_starforce_count: 16,
+    after_starforce_count: 16,
+    item_upgrade_result: '실패(유지)',
+    destroy_defence: '파괴 방지 적용',
+    starforce_event_list: [
+      { cost_discount_rate: '30', starforce_event_range: '0~29' },
+      { recovery_cost_discount_rate: '20' },
+    ],
+  }
+  const modal = page.getByRole('dialog')
+  await button(page, '이 장비 강화 내역 대조').click()
+  await readFileHistory(page, [attempt])
+  const price = modal.getByLabel('사용 메소')
+  const level = modal.getByLabel(/장비 레벨/)
+  const consent = modal.getByLabel(/자동 계산한 1건의 예상 비용/)
+  await expect(price).toHaveValue('')
+  await expect(modal).toContainText('장비 레벨을 입력하면')
+  await button(page, '겹치지 않는 후보 선택').click()
+  const apply = button(page, '1건 이 장비에 적용')
+  await level.fill('999')
+  await expect(apply).toBeDisabled()
+  await level.fill('200')
+  await expect(price).toHaveValue('226798920')
+  await expect(apply).toBeDisabled()
+  await consent.check()
+  await expect(apply).toBeEnabled()
+  await modal.getByLabel('MVP 할인').selectOption('10')
+  await expect(consent).not.toBeChecked()
+  await expect(apply).toBeDisabled()
+  await button(page, '금액 비우기').click()
+  await modal.getByLabel('PC방 할인').selectOption('5')
+  await expect(price).toHaveValue('')
+  await expect(modal).toContainText('사용 기록만 1건')
+  await button(page, '예상액 복원').click()
+  await expect(price).toHaveValue('217978962')
+  await expect(modal).toContainText('적용 후 원가 317,978,962 메소')
+  await checkWidth(page)
+  await consent.check()
+  await apply.click()
+  await expect(modal).toHaveCount(0)
+  await button(page, '구매 정보 수정').click()
+  await expect(level).toHaveValue('')
+  await level.fill('250')
+  await button(page, '거래 저장').click()
+  await expect(modal).toHaveCount(0)
+  await button(page, '메뉴 열기').click()
+  await page.getByRole('link', { name: '데이터 관리', exact: true }).click()
+  const download = page.waitForEvent('download')
+  await button(page, 'JSON 백업').click()
+  const json = await readFile(await (await download).path(), 'utf8')
+  const saved = JSON.parse(json) as Data
+  expect(saved.items[0].equipmentLevel).toBe(250)
+  expect(saved.transactions.find((tx) => tx.type === 'enhance')).toMatchObject({
+    amount: '217978962',
+    description: expect.stringMatching(/등록 시 예상 217,978,962 메소.*Lv. 200.*이벤트 30% 할인/),
+  })
+  expect(json).not.toMatch(/private-estimate|starforce_event_list|eventDiscount/)
+  await restore(page, json)
+  await button(page, '이 장비 강화 내역 대조').click()
+  await readFileHistory(page, [attempt, star('new-id', '13:30:00', '가상 장비')])
+  await expect(modal).toContainText('이미 등록 1건')
+  await expect(level).toHaveValue('250')
+  await expect(price).toHaveValue('255250300')
+  await expect(modal).toContainText('적용 후 원가 317,978,962 메소')
+  await button(page, '취소').click()
   expect(calls).toHaveLength(0)
 })

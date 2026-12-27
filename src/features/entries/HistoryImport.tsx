@@ -24,10 +24,12 @@ export function HistoryImport({
   roster,
   initialOwner,
   equipment,
+  liveLevel,
   ...props
 }: EditorProps & {
   roster: Character[]
   initialOwner?: string
+  liveLevel?: (itemId: string) => number | undefined
   equipment?: { asset: Asset; periods: HoldingPeriod[]; justRegistered?: boolean }
 }) {
   const { connected, manage, run } = useNexonAccess()
@@ -120,6 +122,7 @@ export function HistoryImport({
     return (
       <HistoryReview
         {...props}
+        liveLevel={liveLevel}
         character={character}
         target={target}
         review={review}
@@ -310,9 +313,8 @@ export function HistoryImport({
           </div>
         )}
         <small className="muted">
-          {target
-            ? '조회 후 적용할 내역을 고르세요. 실제 차감 메소는 직접 입력합니다.'
-            : '강화 당시 보유한 장비와 연결합니다. 실제 차감 메소는 넥슨이 제공하지 않아 직접 입력합니다.'}
+          강화 당시 보유한 장비와 대조합니다. 스타포스와 잠재능력 예상 비용을 확인하고 수정한 뒤 적용할
+          내역을 고르세요.
         </small>
         {error && (
           <p role="alert" className="error">

@@ -139,6 +139,53 @@ dialog:has(.history-import > .item-match) {
 .history-event .badge {
   justify-self: start;
 }
+.estimate-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  align-items: end;
+  gap: 0.5rem 0.75rem;
+  padding-block: 0.8rem;
+  border-block: 1px solid var(--line);
+}
+.estimate-settings > small {
+  grid-column: 1 / -1;
+}
+.estimate-settings label,
+.estimate-settings :is(input, select) {
+  min-width: 0;
+}
+.estimate-settings label:only-of-type {
+  max-width: 17rem;
+}
+.estimate-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.estimate-line strong {
+  color: var(--purple);
+  font-size: 0.95rem;
+}
+.estimate-line small,
+.history-price small {
+  color: var(--muted);
+}
+.estimate-line small {
+  line-height: 1.6;
+  word-break: keep-all;
+}
+.history-guide [role='status'] {
+  text-wrap: balance;
+  font-variant-numeric: tabular-nums;
+}
+.estimate-settings .negative {
+  color: var(--negative);
+}
+.history-price input {
+  font-variant-numeric: tabular-nums;
+}
 .history-price {
   display: flex;
   align-items: end;
@@ -160,6 +207,28 @@ form:has(.history-summary) .entry-pager {
   grid-column: 1 / -1;
 }
 @media (max-width: 540px) {
+  .history-price {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.45rem;
+  }
+  .history-price label:only-child {
+    grid-column: 1 / -1;
+  }
+  .history-price button {
+    padding-inline: 0.65rem;
+    font-size: 0.84rem;
+  }
+  .estimate-settings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .estimate-settings .estimate-level {
+    grid-column: 1 / -1;
+    max-width: none;
+  }
+  .estimate-settings select {
+    padding-inline: 0.4rem;
+  }
   .gear-title .actions:has(button + button) {
     width: 100%;
     gap: 0.4rem;
