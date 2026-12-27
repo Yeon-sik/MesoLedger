@@ -17,6 +17,21 @@ export class LookupCache {
     this.#values.delete(key)
   }
 
+  // One lookup may combine fresh data with a nearly expired result from another visitor.
+  // Track the earliest expiry per request, never on the shared cache itself.
+  forRequest() {
+    let until = Infinity
+    return {
+      get: async (key, ...args) => {
+        const value = await this.get(key, ...args)
+        until = Math.min(until, this.#values.get(key)?.until ?? 0)
+        return value
+      },
+      secondsLeft: () =>
+        Number.isFinite(until) ? Math.max(0, Math.floor((until - Date.now()) / 1000)) : 0,
+    }
+  }
+
   get(key, seconds, load, { cacheNull = false } = {}) {
     const hit = this.#values.get(key)
     if (hit && hit.until > Date.now()) return hit.value

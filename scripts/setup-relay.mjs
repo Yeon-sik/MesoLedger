@@ -1,12 +1,13 @@
 import { spawnSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { checkRoute, relayModes } from './guard-relay.mjs'
 
 // Never read .env.local here. Its NEXON_API_KEY belongs to the loopback relay.
 const repo = 'Yeon-sik/MesoLedger'
 const host = 'yeon-sik.github.io'
 const name = 'mesoledger-nexon'
 const mode = process.argv[2] ?? '--prepare'
-if (!['--prepare', '--activate', '--key'].includes(mode)) throw Error('Unknown setup mode')
+if (!['--prepare', '--activate', '--key', ...relayModes].includes(mode)) throw Error('Unknown setup mode')
 const cli = 'node_modules/wrangler/bin/wrangler.js'
 const env = {
   ...process.env,
@@ -40,6 +41,17 @@ function gh(args) {
 }
 const user = json(['whoami'])
 if (!user.loggedIn || user.accounts?.length !== 1) throw Error('Cloudflare 계정 하나로 로그인하세요.')
+if (relayModes.includes(mode)) {
+  // Run locally with Wrangler. Never copy account-level credentials to the Worker or Pages.
+  do {
+    const token = json(['auth', 'token']).token
+    const result = await checkRoute(mode, user.accounts[0].id, token)
+    console.log(new Date().toISOString(), name, result)
+    if (mode !== '--guard' || !result.enabled) break
+    await sleep(60000)
+  } while (true)
+  process.exit(0)
+}
 const list = json(['turnstile', 'widget', 'list'])
 const match = list.find((item) => item.name === name)
 if (mode !== '--prepare' && !match) throw Error('먼저 npm run relay:setup을 실행하세요.')
@@ -81,24 +93,24 @@ const cf = await fetch(
 const domain = (await cf.json()).result?.subdomain
 if (!cf.ok || !domain || !/^[a-z0-9-]+$/.test(domain)) throw Error('workers.dev 도메인을 확인하세요.')
 const base = 'https://' + name + '.' + domain + '.workers.dev'
+const endpoint = base + '/equipment'
 let status
 for (let i = 0; i < 10; i++) {
   if (i) await sleep(3000)
-  status = await fetch(base + '/health', { redirect: 'error', signal: AbortSignal.timeout(8000) })
+  status = await fetch(endpoint, { redirect: 'error', signal: AbortSignal.timeout(8000) })
     .then((response) => response.json())
     .catch(() => null)
   if (status?.ready || (mode === '--prepare' && status?.ready === false)) break
 }
-console.log(base + '/health', status?.ready ? 'READY' : 'NOT READY')
+console.log(endpoint, status?.ready ? 'READY' : 'NOT READY')
 if (typeof status?.ready !== 'boolean') throw Error('배포 상태를 확인할 수 없습니다.')
 if (mode !== '--prepare') {
   if (!status.ready) throw Error('넥슨 서비스 키와 Turnstile 비밀키를 확인하세요.')
-  const endpoint = base + '/equipment'
   const res = await fetch(endpoint, {
     method: 'POST',
     redirect: 'error',
     signal: AbortSignal.timeout(20000),
-    headers: { Origin: 'https://' + host, 'Content-Type': 'application/json' },
+    headers: { Origin: 'https://' + host, 'Content-Type': 'text/plain;charset=UTF-8' },
     body: JSON.stringify({ name: '팡이요', profileOnly: true, dates: [] }),
   })
   if (!res.ok || !(await res.json()).profile?.name)

@@ -95,6 +95,24 @@ it('집계되지 않은 과거 날짜는 캐시하지 않고 응답이 준비되
   expect(history).toHaveBeenCalledTimes(3)
 })
 
+it('각 조회의 남은 시간은 가장 먼저 만료되는 구성 요소를 따르고 다른 조회와 독립적이다', async () => {
+  vi.useFakeTimers()
+  const cache = new LookupCache()
+  await cache.get('slot', 180, async () => null, { cacheNull: true })
+  vi.advanceTimersByTime(178000)
+  const gear = cache.forRequest()
+  const profile = cache.forRequest()
+  await gear.get('slot', 180, async () => 'unused')
+  await gear.get('id', 600, async () => 'ocid')
+  await profile.get('id', 600, async () => 'unused')
+  expect(gear.secondsLeft()).toBe(2)
+  expect(profile.secondsLeft()).toBe(600)
+  vi.advanceTimersByTime(2100)
+  expect(gear.secondsLeft()).toBe(0)
+  await profile.get('unavailable', 86400, async () => null)
+  expect(profile.secondsLeft()).toBe(0)
+})
+
 it('실패한 요청, 빈 결과, 다른 닉네임은 캐시를 공유하지 않는다', async () => {
   const cache = new LookupCache()
   const load = vi

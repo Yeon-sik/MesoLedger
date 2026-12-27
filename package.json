@@ -14,7 +14,11 @@
     "test:e2e": "playwright test",
     "format": "prettier --write src tests docs",
     "test:relay": "wrangler deploy --dry-run --outdir .wrangler/test && node scripts/test-relay.mjs",
-    "relay:setup": "node scripts/setup-relay.mjs"
+    "relay:setup": "node scripts/setup-relay.mjs",
+    "relay:status": "node scripts/setup-relay.mjs --status",
+    "relay:guard": "node scripts/setup-relay.mjs --guard",
+    "relay:pause": "node scripts/setup-relay.mjs --pause",
+    "relay:resume": "node scripts/setup-relay.mjs --resume"
   },
   "dependencies": {
     "@astrojs/react": "^7.1.11",

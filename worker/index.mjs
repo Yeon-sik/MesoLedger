@@ -8,7 +8,8 @@ const cors = {
   'Access-Control-Allow-Origin': origin,
   'Access-Control-Allow-Headers': 'Content-Type, X-Turnstile-Token',
   'Access-Control-Allow-Methods': 'POST',
-  'Access-Control-Expose-Headers': 'Retry-After',
+  'Access-Control-Max-Age': '7200',
+  'Access-Control-Expose-Headers': 'Retry-After, X-Lookup-TTL',
   'Cache-Control': 'no-store',
   'X-Content-Type-Options': 'nosniff',
 }
@@ -21,10 +22,14 @@ const limited = (seconds = 60) =>
   })
 
 async function readQuery(request) {
-  if (request.headers.get('Content-Type')?.split(';')[0].trim() !== 'application/json') throw Error()
-  if (Number(request.headers.get('Content-Length')) > 1024) throw Error()
+  const type = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()
+  // Hosted browsers send a CORS-safelisted POST. Keep the JSON/header format for older pages.
+  const plain = type === 'text/plain'
+  if (!plain && type !== 'application/json') throw Error()
+  const maximum = plain ? 1024 + 2048 : 1024
+  if (Number(request.headers.get('Content-Length')) > maximum) throw Error()
   const reader = request.body.getReader()
-  const buffer = new Uint8Array(1024)
+  const buffer = new Uint8Array(maximum)
   let n = 0
   while (true) {
     const { done, value } = await reader.read()
@@ -36,19 +41,28 @@ async function readQuery(request) {
     buffer.set(value, n)
     n += value.length
   }
-  const query = parseQuery(
-    JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(buffer.subarray(0, n))),
-  )
+  const body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(buffer.subarray(0, n)))
+  let token = request.headers.get('X-Turnstile-Token') ?? ''
+  if (plain) {
+    if (request.headers.has('X-Turnstile-Token')) throw Error()
+    token = Object.hasOwn(body, 'turnstileToken') ? body.turnstileToken : ''
+    delete body.turnstileToken
+    if (typeof token !== 'string' || n - token.length > 1024) throw Error()
+  }
+  if (token.length > 2048) throw Error()
+  const query = parseQuery(body)
   if (!/^[가-힣A-Za-z0-9]{1,12}$/u.test(query.name)) throw Error()
-  return query
+  return { query, token }
 }
 
 export default {
   async fetch(request, env) {
     const { pathname, search } = new URL(request.url)
     const ready = Boolean(env.NEXON_API_KEY && env.TURNSTILE_SECRET_KEY && env.IP_LIMIT && env.RELAY)
-    if (pathname === '/health' && request.method === 'GET') return reply({ ready }, ready ? 200 : 503)
-    if (pathname !== '/equipment' || search || request.headers.get('Origin') !== origin) {
+    if (pathname !== '/equipment' || search) return new Response(null, { status: 404 })
+    if (request.method === 'GET') return reply({ ready }, ready ? 200 : 503)
+    const mode = request.headers.get('Sec-Fetch-Mode')
+    if (request.headers.get('Origin') !== origin || (mode && mode !== 'cors')) {
       return new Response(null, { status: 403 })
     }
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
@@ -57,10 +71,9 @@ export default {
     if (!ip || !ready) return unavailable()
     try {
       if (!(await env.IP_LIMIT.limit({ key: ip })).success) return limited()
-      const query = await readQuery(request).catch(() => null)
-      if (!query) return reply({ error: '닉네임과 조회 날짜를 확인하세요.' }, 400)
-      const token = request.headers.get('X-Turnstile-Token') ?? ''
-      if (token.length > 2048) return reply({ error: '잘못된 인증 요청입니다.' }, 400)
+      const input = await readQuery(request).catch(() => null)
+      if (!input) return reply({ error: '닉네임과 조회 날짜를 확인하세요.' }, 400)
+      const { query, token } = input
       const visitor = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip))
       const relay = env.RELAY.get(env.RELAY.idFromName('global-v1'))
       return await relay.fetch('https://internal/lookup', {
@@ -96,8 +109,9 @@ export class NexonRelay {
         if (!decision.allowed) throw new RateError(decision.retryAfter)
         return fetch(url, init)
       }
-      const data = await lookup(query, this.env.NEXON_API_KEY, send, undefined, this.cache)
-      return reply(data)
+      const cache = this.cache.forRequest()
+      const data = await lookup(query, this.env.NEXON_API_KEY, send, undefined, cache)
+      return reply(data, 200, { 'X-Lookup-TTL': String(cache.secondsLeft()) })
     } catch (error) {
       if (error instanceof NexonLimitError) return limited(error.retryAfter)
       if (error instanceof ApiError)

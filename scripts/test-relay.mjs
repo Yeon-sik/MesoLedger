@@ -20,6 +20,12 @@ const mf = new Miniflare({
         name: config.name,
         compatibilityDate: config.compatibility_date,
         compatibilityFlags: config.compatibility_flags,
+        assets: {
+          directory: config.assets.directory,
+          hasUserWorker: true,
+          runWorkerFirst: config.assets.run_worker_first,
+          notFoundHandling: config.assets.not_found_handling,
+        },
         manifest: {
           mainModule: 'index.js',
           modules: { 'index.js': { type: 'esm', contents: code } },
@@ -87,13 +93,30 @@ function lookup(extra = {}) {
 async function checkProfile(response) {
   assert.equal(response.status, 200)
   assert.equal(response.headers.get('access-control-allow-origin'), origin)
+  assert.match(response.headers.get('access-control-expose-headers'), /x-lookup-ttl/i)
+  const remaining = Number(response.headers.get('x-lookup-ttl'))
+  assert.ok(remaining > 0 && remaining <= 600)
   assert.deepEqual(await response.json(), {
     profile: { name: '단풍', world: '루나', job: '비숍', level: 275 },
   })
 }
 
 try {
-  const health = await mf.dispatchFetch(new URL('/health', endpoint).href)
+  // The fallback has a distinct body. An application-level 404 would still use Worker quota.
+  assert.deepEqual(config.assets.run_worker_first, ['/equipment'])
+  const fallback = readFileSync(config.assets.directory + '/404.html', 'utf8')
+  for (const path of ['/', '/health', '/favicon.ico', '/equipment/extra?x=1']) {
+    const url = new URL(path, endpoint).href
+    const missing = await mf.dispatchFetch(url)
+    assert.equal(missing.status, 404)
+    assert.equal(await missing.text(), fallback)
+    for (const method of ['POST', 'OPTIONS']) {
+      const rejected = await mf.dispatchFetch(url, { method, headers })
+      assert.equal(rejected.status, 405)
+      assert.equal(rejected.headers.has('access-control-allow-origin'), false)
+    }
+  }
+  const health = await mf.dispatchFetch(endpoint)
   assert.equal(health.status, 200)
   assert.deepEqual(await health.json(), { ready: true })
   const preflight = await mf.dispatchFetch(endpoint, {
@@ -101,11 +124,44 @@ try {
     headers: { ...headers, 'Access-Control-Request-Method': 'POST' },
   })
   assert.equal(preflight.status, 204)
+  assert.equal(preflight.headers.get('access-control-max-age'), '7200')
   assert.equal(preflight.headers.get('access-control-allow-origin'), origin)
   assert.match(preflight.headers.get('access-control-allow-headers'), /x-turnstile-token/i)
   const forbidden = await lookup({ Origin: 'https://invalid.example' })
   assert.equal(forbidden.status, 403)
   assert.equal(forbidden.headers.has('access-control-allow-origin'), false)
+  const simple = (body, extra = {}) =>
+    mf.dispatchFetch(endpoint, {
+      method: 'POST',
+      headers: {
+        ...headers,
+        'Content-Type': 'text/plain;charset=UTF-8',
+        'CF-Connecting-IP': '203.0.113.14',
+        'Sec-Fetch-Mode': 'cors',
+        ...extra,
+      },
+      body,
+    })
+  const payload = JSON.stringify(profile)
+  for (const extra of [
+    { Origin: 'https://invalid.example' },
+    { Origin: 'null' },
+    { 'Sec-Fetch-Mode': 'no-cors' },
+    { 'Sec-Fetch-Mode': 'navigate' },
+  ]) {
+    assert.equal((await simple(payload, extra)).status, 403)
+  }
+  for (const body of [
+    payload.padEnd(1025),
+    JSON.stringify({ ...profile, turnstileToken: null }),
+    JSON.stringify({ ...profile, turnstileToken: 'x'.repeat(2049) }),
+    JSON.stringify({ ...profile, turnstileToken: 'valid', extra: 'no' }),
+    'invalid JSON',
+  ]) {
+    assert.equal((await simple(body)).status, 400)
+  }
+  assert.equal((await simple(payload, { 'X-Turnstile-Token': 'wrong' })).status, 400)
+  assert.equal((await simple(payload, { 'Content-Type': 'application/x-www-form-urlencoded' })).status, 400)
   for (const body of [
     JSON.stringify({ ...profile, url: 'https://invalid.example' }),
     JSON.stringify(profile).padEnd(1025),
@@ -137,7 +193,14 @@ try {
   assert.ok(Number(limited.headers.get('retry-after')) > 0)
   await checkProfile(await lookup({ 'CF-Connecting-IP': '203.0.113.12' }))
   assert.deepEqual(calls, [...profileCalls, '/turnstile/v0/siteverify', '/turnstile/v0/siteverify'])
-  console.log('Relay passed: CORS, duplicate requests, caching, Turnstile, per-IP throttling')
+  const client = { 'CF-Connecting-IP': '203.0.113.15' }
+  for (let i = 0; i < 5; i++) await checkProfile(await simple(payload, client))
+  assert.equal((await simple(payload, client)).status, 403)
+  const proof = (turnstileToken) => simple(JSON.stringify({ ...profile, turnstileToken }), client)
+  assert.equal((await proof('x'.repeat(2048))).status, 403)
+  await checkProfile(await proof('valid'))
+  assert.deepEqual(calls.slice(-2), ['/turnstile/v0/siteverify', '/turnstile/v0/siteverify'])
+  console.log('Relay passed: static fallback, CORS, simple and legacy POST, caching, Turnstile, throttling')
 } finally {
   await mf.dispose()
 }
