@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { parseEquipmentLevel } from '../domain/enhancementEstimate'
 const stats = z.record(z.string(), z.string())
 const detailSchema = z.object({
   part: z.string(),
@@ -54,6 +55,11 @@ export const resultSchema = profileResultSchema.extend({
     .min(1),
 })
 export type Gear = z.infer<typeof item>
+
+// Use the item's base requirement, never the character's level or a reduced equip requirement.
+export function gearLevel(gear?: Gear) {
+  return parseEquipmentLevel(gear?.detail?.level)
+}
 
 export const statNames: Record<string, string> = {
   str: 'STR',

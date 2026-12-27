@@ -54,7 +54,7 @@ const character = obj({
   archived: z.boolean(),
 })
 const wallet = obj({ id, characterId: id, currency })
-const item = obj({ id, name, slot: name, memo })
+const item = obj({ id, name, slot: name, memo, equipmentLevel: z.int().min(1).max(300).optional() })
 export const expenseKinds = ['소비 아이템', '기타 아이템', '캐시 아이템'] as const
 export type ExpenseKind = (typeof expenseKinds)[number]
 export function isExpenseKind(value: string): value is ExpenseKind {

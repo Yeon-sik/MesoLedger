@@ -14,13 +14,15 @@ import {
 } from './auctionItems'
 import { now, uid, expenseKinds, type Currency, type Transaction } from '../../domain/model'
 import { formatAmount, parseAmount } from '../../domain/money'
-import type { Gear } from '../../providers/equipment'
+import { gearLevel, type Gear } from '../../providers/equipment'
 import { equipmentSlots } from '../../providers/itemIcons'
 import {
   CharacterOptions,
   dateInput,
   dateValue,
   EntryForm,
+  EquipmentLevelField,
+  readEquipmentLevel,
   field,
   suffix,
   type EditorProps,
@@ -303,6 +305,7 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
   const expense = kind && kind !== '장비' ? kind : undefined
   const equipment = kind === '장비'
   const selectedGear = gear && (!receipt || gear.name === name) ? gear : undefined
+  const level = selectedGear?.name === name.trim() ? gearLevel(selectedGear) : undefined
   let pricing,
     priceError = ''
   if (expense && amount.trim() && quantity.trim()) {
@@ -409,7 +412,9 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
             characterId: owner,
             lines: charges,
             itemId: itemId || undefined,
-            purchase: purchase ? { name, slot, memo, amount, world } : undefined,
+            purchase: purchase
+              ? { name, slot, memo, amount, world, ...readEquipmentLevel(form) }
+              : undefined,
           }),
         )
       }}
@@ -542,6 +547,7 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
               <option value={s} key={s} />
             ))}
           </datalist>
+          {equipment && <EquipmentLevelField key={level} level={level} />}
         </>
       )}
       <label>

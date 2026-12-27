@@ -14,7 +14,7 @@ import {
 import { itemPrice, parseAmount } from '../../domain/money'
 import { aliases } from './expenseCatalog'
 import { matchesSearch } from '../../domain/search'
-import { field, dateInput, dateValue } from './controls'
+import { field, dateInput, dateValue, readEquipmentLevel } from './controls'
 
 export type Draft = {
   expenseKind?: ExpenseKind
@@ -169,7 +169,13 @@ export function record(
   if (isEquipment(type)) tx.itemId = field(form, 'item')
   if (type === 'purchase') {
     const id = edit?.type === 'purchase' && edit.itemId ? edit.itemId : uid()
-    const item = { id, name: field(form, 'name'), slot: field(form, 'slot'), memo: field(form, 'memo') }
+    const item = {
+      id,
+      name: field(form, 'name'),
+      slot: field(form, 'slot'),
+      memo: field(form, 'memo'),
+      ...readEquipmentLevel(form),
+    }
     if (!item.name || !item.slot) throw Error('아이템명과 장비 부위를 입력하세요.')
     items = edit?.type === 'purchase' ? items.map((i) => (i.id === id ? item : i)) : [...items, item]
     tx.itemId = id

@@ -19,6 +19,7 @@ import {
 import { formatAmount } from '../../domain/money'
 import {
   CharacterOptions,
+  EquipmentLevelField,
   EntryForm,
   Money,
   dateInput,
@@ -415,6 +416,7 @@ function TransactionEditor({
               ))}
             </datalist>
           </label>
+          <EquipmentLevelField level={item?.equipmentLevel} />
         </>
       )}
       {isEquipment(type) && (

@@ -13,7 +13,14 @@ export type CostLine = {
 type EquipmentCosts = {
   characterId: string
   occurredAt: string
-  purchase?: { name: string; slot: string; memo: string; amount: string; world?: boolean }
+  purchase?: {
+    name: string
+    slot: string
+    memo: string
+    amount: string
+    world?: boolean
+    equipmentLevel?: number
+  }
   itemId?: string
   lines: CostLine[]
 }
@@ -81,9 +88,18 @@ export function saveEquipmentCosts(data: Data, args: EquipmentCosts): Data {
   const transactions = [...data.transactions]
   let items = data.items
   if (purchase) {
-    const { name, slot, memo } = purchase
+    const { name, slot, memo, equipmentLevel } = purchase
     if (!name.trim() || !slot.trim()) throw Error('아이템명과 장비 부위를 입력하세요.')
-    items = [...items, { id: itemId, name: name.trim(), slot: slot.trim(), memo: memo.trim() }]
+    items = [
+      ...items,
+      {
+        id: itemId,
+        name: name.trim(),
+        slot: slot.trim(),
+        memo: memo.trim(),
+        ...(equipmentLevel != null && { equipmentLevel }),
+      },
+    ]
     transactions.push({
       ...common,
       id: uid(),

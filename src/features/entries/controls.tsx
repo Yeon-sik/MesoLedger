@@ -3,12 +3,36 @@ import { useEffect, useRef, useState, type SubmitEvent, type ReactNode } from 'r
 import { Modal, type PageProps } from '../../components/shared'
 import { type Character, type Data, type Currency } from '../../domain/model'
 import { formatAmount } from '../../domain/money'
+import { parseEquipmentLevel } from '../../domain/enhancementEstimate'
 
 export type EditorProps = PageProps & { close: () => void }
 export const suffix: Record<Currency, string> = { MESO: '메소', KRW: '원', MP: 'MP' }
 export const dateInput = (iso: string) => format(parseISO(iso), "yyyy-MM-dd'T'HH:mm:ss")
 export const displayDate = (iso: string) => format(parseISO(iso), 'yyyy.MM.dd HH:mm')
 export const field = (form: FormData, key: string) => String(form.get(key) ?? '').trim()
+
+export function readEquipmentLevel(form: FormData) {
+  const value = field(form, 'equipmentLevel')
+  if (!value) return {}
+  const equipmentLevel = parseEquipmentLevel(value)
+  if (!equipmentLevel) throw Error('장비 레벨은 1~300 사이의 정수로 입력하거나 비워 두세요.')
+  return { equipmentLevel }
+}
+
+export function EquipmentLevelField({ level }: { level?: number }) {
+  return (
+    <label>
+      장비 레벨 (선택)
+      <input
+        name="equipmentLevel"
+        defaultValue={level ?? ''}
+        inputMode="numeric"
+        maxLength={3}
+        placeholder="기본 착용 레벨"
+      />
+    </label>
+  )
+}
 
 export function dateValue(local: string, previous?: string): string {
   const parsed = parseISO(local)
@@ -110,7 +134,7 @@ export function EntryForm({
   const submitting = useRef(false)
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (submitting.current) return
+    if (submitting.current || submitDisabled) return
     if (data !== baseline.current) {
       setError('저장된 내용이 변경되었습니다. 창을 닫고 다시 열어 최신 기록을 확인하세요.')
       return
