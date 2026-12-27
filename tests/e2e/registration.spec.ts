@@ -83,6 +83,25 @@ test('조회 연결에 실패해도 닉네임을 유지하고 기존 계정에 �
   await expect(page.getByRole('article')).toContainText('원래 계정 · 스카니아 · 아델')
 })
 
+test('새 계정을 추가한 직후 닉네임으로 이동하면 포커스가 계정 이름으로 돌아가지 않는다', async ({
+  page,
+}) => {
+  const modal = await openWithAccount(page)
+  // Change focus before the next frame, even on machines where separate actions take longer.
+  const focus = await button(modal, '계정 추가').evaluate(async (trigger: HTMLButtonElement) => {
+    const form = trigger.form!
+    trigger.click()
+    await Promise.resolve()
+    const account = form.querySelector<HTMLInputElement>('input[name="alias"]')!
+    const nickname = form.querySelector<HTMLInputElement>('input[name="name"]')!
+    const initial = document.activeElement === account
+    nickname.focus()
+    await new Promise(requestAnimationFrame)
+    return { initial, stayed: document.activeElement === nickname }
+  })
+  expect(focus).toEqual({ initial: true, stayed: true })
+})
+
 test('닉네임 변경 시 이전 결과를 지우고 기존 계정으로 돌아갈 수 있다', async ({ page }) => {
   await mockNexon(page)
   const modal = await openWithAccount(page)
@@ -90,6 +109,8 @@ test('닉네임 변경 시 이전 결과를 지우고 기존 계정으로 돌아
   await modal.getByLabel('계정 이름').fill('임시 계정')
   const name = modal.getByLabel('닉네임')
   await name.fill('달빛단풍')
+  await expect(modal.getByLabel('계정 이름')).toHaveValue('임시 계정')
+  await expect(name).toHaveValue('달빛단풍')
   await name.press('Enter')
   await connectForLookup(page)
   await expect(button(modal, '정보 적용')).toBeVisible()

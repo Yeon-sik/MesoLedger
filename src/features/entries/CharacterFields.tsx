@@ -1,5 +1,5 @@
 import { Check, Pencil, Plus, Search, UsersRound } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Help } from '../../components/Help'
 import type { Character, Data, GameAccount } from '../../domain/model'
 import type { NexonProfile } from '../../providers/equipment'
@@ -20,10 +20,10 @@ export function AccountField({
   const [alias, setAlias] = useState(accounts.length ? '' : '내 계정')
   const input = useRef<HTMLInputElement>(null)
 
-  function editName() {
-    setMode('new')
-    requestAnimationFrame(() => input.current?.select())
-  }
+  // Select on commit so a later frame cannot steal focus from the nickname.
+  useLayoutEffect(() => {
+    if (mode === 'new') input.current?.select()
+  }, [mode])
   return (
     <div className="wide ml-register-row">
       {mode !== 'existing' ? (
@@ -56,7 +56,7 @@ export function AccountField({
         </label>
       )}
       {!fixed && mode === 'existing' && (
-        <button type="button" onClick={editName}>
+        <button type="button" onClick={() => setMode('new')}>
           <Plus /> 계정 추가
         </button>
       )}
@@ -66,7 +66,7 @@ export function AccountField({
         </button>
       )}
       {mode === 'confirmed' && (
-        <button type="button" onClick={editName}>
+        <button type="button" onClick={() => setMode('new')}>
           <Pencil /> 이름 수정
         </button>
       )}
