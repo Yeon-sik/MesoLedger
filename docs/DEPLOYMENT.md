@@ -30,17 +30,31 @@ npm.cmd run preview
 
 1. [넥슨 애플리케이션 등록](https://openapi.nexon.com/ko/my-application/create-app/)에서 메이플스토리 서비스 단계 키를 발급한다. [넥슨 안내](https://openapi.nexon.com/ko/guide/prepare-in-advance/)에 따라 개발 단계에서 서비스 단계로 바꾸려면 새 키가 필요하다.
 2. Node 24, `npm ci`, GitHub CLI 로그인을 준비한다. `npx wrangler login --scopes account:read user:read workers:write workers_scripts:write challenge-widgets.write`로 Workers Free 계정에 로그인한다. 이 스크립트는 계정이 하나인 경우에 실행한다.
-3. `npm run test:relay`로 로컬 통합 테스트를 실행한다. 이어서 `npm run relay:setup`으로 Worker, SQLite Durable Object, 관리형 Turnstile 위젯을 준비한다. 최초 실행 시 키가 없으면 `/health`가 503을 반환한다. 코드 변경 후 재배포에도 같은 명령을 사용한다. GitHub Actions는 Worker를 배포하지 않는다.
+3. `npm run test:relay`로 로컬 통합 테스트를 실행한다. 이어서 `npm run relay:setup`으로 Worker, SQLite Durable Object, 관리형 Turnstile 위젯을 준비한다. 최초 실행 시 키가 없으면 `GET /equipment`가 503을 반환한다. 키가 있는 기존 서비스는 `npx wrangler deploy --keep-vars`로 Worker부터 배포한다. GitHub Actions는 Worker를 배포하지 않는다.
 4. `npm run relay:setup -- --key`를 실행하고 Wrangler의 숨김 입력란에 **서비스 키**를 붙여 넣는다. 이미 Worker의 `NEXON_API_KEY` Secret을 등록했다면 `npm run relay:setup -- --activate`를 사용한다. 실시간 프로필 조회가 성공할 때만 GitHub Actions의 `PUBLIC_NEXON_RELAY_URL`과 `PUBLIC_TURNSTILE_SITE_KEY`를 설정한다.
 5. main 병합 또는 `gh workflow run pages.yml --ref main`으로 사이트를 다시 빌드한다. 공개 빌드에서는 브라우저가 개인 PC로 연결을 시도하지 않는다. PC 연결 모드로 복구하려면 두 공개 변수를 모두 삭제하고 다시 빌드한다. 키 유출이 의심되면 넥슨에서 해당 키를 폐기한 뒤 새 키를 등록한다.
 
 ### 제한과 장애 대응
 
-- 출처는 `https://yeon-sik.github.io`로 고정한다. 같은 호스트의 다른 프로젝트도 출처를 공유한다. CORS는 인증 수단이 아니므로 POST 본문을 1 KiB 이내로 제한하고 지정한 이름·날짜·조회 모드만 받는다. 요청자가 넥슨 URL이나 헤더를 선택할 수 없다.
+- [정적 파일 라우팅](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/)으로 `/equipment`만 Worker에서 처리한다. 상태 확인도 이 주소에서 GET으로 한다. 나머지 경로는 `worker/static/404.html`을 사용하고 지원하지 않는 메서드는 405로 끝낸다. 배포할 때 이 디렉터리에 다른 파일을 추가하지 않는다.
+- 공개 사이트는 [사전 요청이 필요 없는](https://developer.mozilla.org/en-US/docs/Glossary/CORS-safelisted_request_header) `text/plain` POST에 JSON을 담는다. 출처를 `https://yeon-sik.github.io`로 고정하고 브라우저의 탐색·no-cors 요청은 거부한다. 같은 호스트의 다른 프로젝트도 출처를 공유한다. CORS는 인증 수단이 아니므로 닉네임·날짜·조회 모드만 허용하고 조회 본문은 1 KiB, 별도 인증 토큰은 최대 2,048자로 제한한다. 이전 페이지의 JSON과 인증 헤더도 수용하며 사전 요청 캐시 시간은 최대 2시간이다.
 - [위치별 호출 제한](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)을 먼저 적용한다. 단일 Durable Object에서 IP 해시별로 분당 20건, 시간당 120건까지 요청을 허용한다. 분당 6번째, 시간당 31번째 또는 전체 분당 100번째부터 [Turnstile 검증](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/)을 요구한다. 보안 확인을 위한 재시도도 요청에 포함된다. IP 기록과 캐시는 메모리에만 있어 인스턴스가 재시작하면 초기화된다.
-- 브라우저는 같은 조회 결과를 60초간 재사용한다. 중계는 동시 호출을 합치고 식별자·기본 정보 10분, 현재 장비 3분, 날짜별 장비 24시간까지 재사용한다. 장부 금액과 메모, OCR 이미지는 전송하지 않는다.
+- 브라우저는 같은 조회를 합치고 화면당 1분에 20회까지 전송한다. 429·503 응답의 `Retry-After`를 따르고 대기 시간이 없으면 각각 60초·15초, 연결 실패 시 15초간 새 요청을 멈춘다. 유효한 결과는 메모리에 8건까지 유지한다. 중계가 `X-Lookup-TTL`로 알려 준 가장 짧은 잔여 시간을 적용한다. 식별자·기본 정보는 최대 10분, 현재 장비와 안드로이드 미착용은 3분, 중계의 날짜별 장비는 24시간이다. 선택 정보 누락이나 미집계 날짜는 완전한 결과로 저장하지 않는다. 장부 금액과 메모, OCR 이미지는 전송하지 않는다.
 - SQLite에는 직전 1초의 요청 시각과 날짜별 집계만 한 행에 기록한다. 캐시를 제외한 실제 넥슨 호출을 직전 1초 20회, 한국 시간과 UTC 각각 하루 50,000회로 제한한다. 차단 시 429와 대기 시간을 전달한다. 저장소 오류나 비밀키 누락 시 임의로 넥슨에 직접 연결하지 않는다.
-- [Workers Free](https://developers.cloudflare.com/workers/platform/limits/)는 계정 합산 하루 100,000개 요청이고, [Durable Objects Free](https://developers.cloudflare.com/durable-objects/platform/pricing/)에도 별도 요청·실행 시간·SQLite 한도가 있다. 사전 요청과 차단된 요청도 Worker 실행량을 사용한다. 여러 IP를 동원한 공격이나 다른 서비스 사용으로 무료 한도가 먼저 소진될 수 있다. 이때 장부는 그대로 유지하고 조회만 중단한다.
+- [Workers Free](https://developers.cloudflare.com/workers/platform/limits/)는 계정 합산 하루 100,000개 요청이고 한국 시간 오전 9시에 초기화된다. [Durable Objects Free](https://developers.cloudflare.com/durable-objects/platform/pricing/)에도 별도 요청·실행 시간·SQLite 한도가 있다. [workers.dev의 기본 보호](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)를 통과해 `/equipment`에 도달하면 403·429 응답도 Worker 실행량을 쓴다. 초당 100건이 계속 실행되면 10만 건은 16분 40초 분량이다. 조회가 중단돼도 GitHub Pages의 장부와 OCR은 계속 쓸 수 있다.
+
+### 요청 급증 시 중계만 중지하기
+
+Wrangler에 로그인한 운영 PC에서 실행한다. 관리 토큰을 Worker나 GitHub에 복사하지 않는다. [Cloudflare 관리 API](https://developers.cloudflare.com/api/workers/legacy/scripts/subdomain/methods/create/)로 `mesoledger-nexon`의 공개 경로만 바꾼다. 미리보기 URL은 계속 비활성화한다.
+
+| 명령 | 동작 |
+| --- | --- |
+| `npm run relay:status` | 공개 여부, 계정의 오늘 요청 수, 중계의 최근 5분 요청 수를 확인한다. |
+| `npm run relay:guard` | 실행하는 동안 약 1분마다 확인한다. 계정 하루 80,000건 또는 중계 5분 5,000건 이상이면 중계 경로를 닫고 종료한다. |
+| `npm run relay:pause` | 집계를 기다리지 않고 중계 경로를 닫는다. |
+| `npm run relay:resume` | 트래픽과 잔여 한도를 확인한 뒤 중계 경로를 다시 연다. |
+
+감시 기준은 다른 서비스의 여유분과 집계 지연을 고려해 정한 운영값이다. [통계는 추정치](https://developers.cloudflare.com/analytics/graphql-api/sampling/)일 수 있어 정확한 시점의 차단을 보장하지 않는다. 터미널 종료, PC 절전, 인증 만료 또는 관리 API 오류로 감시가 멈출 수 있다. 상태 확인과 감시는 공개 조회 주소를 호출하지 않는다. 일시 중지 후 자동 복구하지 않으며, `workers_dev: true`인 설정을 재배포하면 경로가 다시 열린다.
 
 ## GitHub Pages
 
