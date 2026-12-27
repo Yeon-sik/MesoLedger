@@ -13,6 +13,7 @@ export type EnhanceEvent = {
   name: string
   world?: string
   target: string
+  equipmentPart?: string
   occurredAt: string
   category: string
   description: string
@@ -203,6 +204,7 @@ export async function parseHistory(
           name: row.character_name,
           ...(row.world_name && { world: row.world_name }),
           target: row.target_item,
+          ...(row.item_equipment_part && { equipmentPart: row.item_equipment_part }),
           occurredAt: new Date(row.date_create).toISOString(),
           ...describe(kind, row),
         })

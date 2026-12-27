@@ -2,6 +2,7 @@ import { now, uid, type Character, type Data, type ItemAsset, type Transaction }
 import { parseAmount } from '../../domain/money'
 import { validate } from '../../domain/validation'
 import { ownedAt } from './transactions'
+import { heldDuring, type HistoryTarget } from './historyPeriod'
 
 export type HistoryEvent = {
   fingerprint: string
@@ -30,7 +31,7 @@ function validTime(value: string) {
   return Number.isFinite(time) && time <= Date.now() && new Date(time).toISOString() === value
 }
 
-const gearName = (name: string) => name.replace(/\s/g, '')
+export const gearName = (name: string) => name.normalize('NFC').replace(/\s/g, '').toLowerCase()
 
 type GearHistory = {
   items: ItemAsset[]
@@ -97,6 +98,7 @@ export function saveHistoryCosts(
   data: Data,
   characterId: string,
   rows: { event: HistoryEvent; itemId: string; amount: string }[],
+  target?: HistoryTarget,
 ): Data {
   const character = activeCharacter(data, characterId)
   if (!character) throw Error('개인 장부에서 활성 캐릭터를 선택하세요.')
@@ -104,6 +106,13 @@ export function saveHistoryCosts(
   const items = new Map(data.items.map((item) => [item.id, gearName(item.name)]))
   const timestamp = now()
   const added = rows.map(({ event, itemId, amount: input }): Transaction => {
+    if (
+      target &&
+      (itemId !== target.asset.item.id ||
+        characterId !== target.period.characterId ||
+        !heldDuring(target.period, event.occurredAt))
+    )
+      throw Error('선택한 장비와 보유 기간에 해당하는 내역만 적용할 수 있습니다.')
     if (!matchesCharacter(character, event)) throw Error('강화 이력의 닉네임과 월드를 확인하세요.')
     if (!event.fingerprint) throw Error('강화 이력 식별자가 없습니다.')
     if (!validTime(event.occurredAt)) throw Error('강화 일시가 잘못되었거나 미래입니다.')
