@@ -17,7 +17,7 @@ export class LookupCache {
     this.#values.delete(key)
   }
 
-  get(key, seconds, load) {
+  get(key, seconds, load, { cacheNull = false } = {}) {
     const hit = this.#values.get(key)
     if (hit && hit.until > Date.now()) return hit.value
     if (hit) this.#remove(key)
@@ -25,7 +25,7 @@ export class LookupCache {
     // Share only schema-validated plain data. A Response stream belongs to one invocation.
     const promise = load()
       .then((value) => {
-        if (value == null) return value
+        if (value === undefined || (value === null && !cacheNull)) return value
         const size = JSON.stringify(value).length + key.length
         if (size > 256_000) return value
         while (this.#size + size > 4_000_000 || this.#values.size >= 2048) {

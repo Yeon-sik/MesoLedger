@@ -4,15 +4,14 @@ import { LookupCache, RateError, Visitors, verifyToken } from '../../worker/guar
 
 afterEach(() => vi.useRealTimers())
 
-it('프로필, 현재 장비, 과거 장비는 각각의 만료 시점까지 재사용한다', async () => {
-  vi.useFakeTimers()
-  const start = Date.parse('2026-02-01T00:00:00Z')
-  vi.setSystemTime(start)
+function mockRelay(overrides = {}) {
   const cache = new LookupCache()
   const calls = []
   const request = async (url) => {
     const path = url.pathname.split('/').at(-1)
-    calls.push(url.searchParams.get('date') ?? path)
+    const key = url.searchParams.get('date') ?? path
+    calls.push(key)
+    if (overrides[key]) return overrides[key]()
     if (path === 'id') return Response.json({ ocid: '1' })
     if (path === 'basic')
       return Response.json({
@@ -21,9 +20,20 @@ it('프로필, 현재 장비, 과거 장비는 각각의 만료 시점까지 재
         character_class: '비숍',
         character_level: 260,
       })
+    if (path === 'cashitem-equipment') return Response.json({ cash_item_equipment_base: [] })
     return Response.json({ item_equipment: [] })
   }
   const compare = (dates) => lookup({ name: '단풍', dates }, 'mock', request, undefined, cache)
+  const equipmentWindow = () =>
+    lookup({ name: '단풍', dates: [], equipmentWindow: true }, 'mock', request, undefined, cache)
+  return { calls, compare, equipmentWindow }
+}
+
+it('프로필, 현재 장비, 과거 장비는 각각의 만료 시점까지 재사용한다', async () => {
+  vi.useFakeTimers()
+  const start = Date.parse('2026-02-01T00:00:00Z')
+  vi.setSystemTime(start)
+  const { calls, compare } = mockRelay()
   const prior = '2026-01-15'
   await compare([prior])
   await compare([prior, '2026-01-14'])
@@ -37,6 +47,52 @@ it('프로필, 현재 장비, 과거 장비는 각각의 만료 시점까지 재
   vi.setSystemTime(start + 86400000)
   await compare([prior])
   expect(calls).toEqual(['id', 'basic', 'item-equipment', prior])
+})
+
+it('안드로이드 미착용도 현재 장비와 같이 180초 동안 재사용한 뒤 다시 확인한다', async () => {
+  vi.useFakeTimers()
+  const start = Date.now()
+  const android = vi
+    .fn()
+    .mockReturnValueOnce(Response.json({ android_name: null, android_icon: null }))
+    .mockReturnValueOnce(Response.json({ android_name: '단풍로이드', android_icon: 'icon' }))
+  const { calls, equipmentWindow } = mockRelay({ 'android-equipment': android })
+  expect((await equipmentWindow()).android).toBeNull()
+  expect(calls.splice(0)).toHaveLength(5)
+  vi.setSystemTime(start + 179999)
+  expect((await equipmentWindow()).android).toBeNull()
+  expect(calls).toEqual([])
+  vi.setSystemTime(start + 180000)
+  expect((await equipmentWindow()).android).toEqual({ name: '단풍로이드', icon: 'icon' })
+  expect(calls).toEqual(['item-equipment', 'cashitem-equipment', 'android-equipment'])
+})
+
+it('안드로이드 조회 오류와 잘못된 응답은 미착용으로 저장하지 않고 즉시 재시도한다', async () => {
+  const android = vi
+    .fn()
+    .mockReturnValueOnce(Response.json({}, { status: 500 }))
+    .mockReturnValueOnce(Response.json({ android_name: null }))
+    .mockReturnValueOnce(Response.json({ android_name: null, android_icon: null }))
+  const { equipmentWindow } = mockRelay({ 'android-equipment': android })
+  expect(await equipmentWindow()).not.toHaveProperty('android')
+  expect(await equipmentWindow()).not.toHaveProperty('android')
+  expect((await equipmentWindow()).android).toBeNull()
+  expect(android).toHaveBeenCalledTimes(3)
+})
+
+it('집계되지 않은 과거 날짜는 캐시하지 않고 응답이 준비되면 재사용한다', async () => {
+  const prior = '2025-01-15'
+  const history = vi
+    .fn()
+    .mockReturnValueOnce(Response.json({ error: { name: 'OPENAPI00004' } }, { status: 400 }))
+    .mockReturnValueOnce(Response.json({ error: { name: 'OPENAPI00009' } }, { status: 400 }))
+    .mockReturnValueOnce(Response.json({ item_equipment: [] }))
+  const { compare } = mockRelay({ [prior]: history })
+  expect((await compare([prior])).frames[1].items).toBeNull()
+  expect((await compare([prior])).frames[1].items).toBeNull()
+  expect((await compare([prior])).frames[1].items).toEqual([])
+  expect((await compare([prior])).frames[1].items).toEqual([])
+  expect(history).toHaveBeenCalledTimes(3)
 })
 
 it('실패한 요청, 빈 결과, 다른 닉네임은 캐시를 공유하지 않는다', async () => {

@@ -176,7 +176,9 @@ export async function lookup(body, key, request = fetch, signal, cache) {
     if (!cache) return load()
     const ttl = params.date ? 86400 : ['id', 'character/basic'].includes(path) ? 600 : 180
     const variant = schema === windowEquipment ? 'detail' : 'standard'
-    return cache.get(variant + ':' + url.href, ttl, load)
+    // Only the Android schema uses null for a confirmed unequipped slot.
+    // A null historical frame still needs a retry when the data becomes available.
+    return cache.get(variant + ':' + url.href, ttl, load, { cacheNull: schema === androidEquipment })
   }
   const { ocid } = await get('id', { character_name: name }, identity)
   const basic = await get('character/basic', { ocid }, profile)
