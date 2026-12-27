@@ -68,6 +68,8 @@ CSV는 거래 조회용이다. 한글을 위해 UTF-8 BOM을 붙이고 따옴표
 
 ## 외부 데이터 연결 경계
 
+장비 구매와 강화 이력 반영은 별도로 저장한다. [보유 구간](../src/features/entries/historyPeriod.ts)은 장부의 구매·이전·판매·폐기 순서를 따라 시작 시각을 포함하고 종료 시각을 제외한다. 조회에는 한국 날짜를 쓰고 [후보 대조](../src/features/entries/historyReviewData.ts)는 각 이력의 정확한 시각과 그때의 소유자를 다시 확인한다. 넥슨의 이력 ID는 중복 확인에만 쓰고 장부의 장비 ID는 사용자 선택으로 정한다. [저장 시](../src/features/entries/historyCosts.ts) 선택한 장비와 구간을 재검사한 뒤 기존 거래 검증과 원장 계산을 거친다. 조회 취소나 오류가 나도 이미 기록한 구매는 유지된다.
+
 [보유 캐릭터 목록](../src/providers/nexonRoster.ts)은 요청 시에만 한 번 조회한다. 응답에서 계정 순번과 닉네임, 월드, 직업, 레벨만 추려 등록 창에 전달한다. [등록 처리](../src/features/entries/rosterData.ts)는 장부 전체에서 월드와 닉네임 중복을 검사하고 선택한 계정, 캐릭터와 지갑을 하나의 장부 사본에 추가한다. 등록을 확정할 때 한 번만 저장한다.
 
 [수동 제공자](../src/providers/manual.ts)는 `CharacterDataProvider` 구현으로 프로필과 장비 스냅샷의 사본을 반환한다. `mapProfile`은 이름, 월드, 직업, 레벨만 반영하고 내부 UUID와 계정 연결을 유지한다. 스냅샷만으로 구매·강화 거래를 생성하지 않는다. 수동 제공자는 넥슨에 요청하지 않는다. [개인 키 연결](../src/components/NexonAccess.tsx)은 장부 입력 폼과 분리한다. [조회 클라이언트](../src/providers/nexonClient.ts)의 비공개 필드에 키를 두고 허용된 메이플스토리 경로에만 GET 요청을 보낸다. [장비 정보](../src/providers/nexonLookup.ts)는 필요한 필드만 추리고 [강화 이력](../src/providers/privateHistory.ts)은 한 페이지씩 처리한다. 키를 바꾸거나 연결을 끊으면 이전 요청을 취소하고 조회 캐시를 비운다.
