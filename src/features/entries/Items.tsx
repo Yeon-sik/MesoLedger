@@ -20,6 +20,8 @@ import { FirstCharacter } from './Characters'
 import { NexonEquipment } from './NexonEquipment'
 import { GearStage, GearIcon, IconSource } from './GearArt'
 import { EquipmentWindow } from './EquipmentWindow'
+import { useNexonAccess } from '../../components/NexonAccess'
+import { HistoryImport } from './HistoryImport'
 import { useBookScope } from '../../components/BookScope'
 import type { Gear, NexonProfile } from '../../providers/equipment'
 import { EquipmentCostDialog, type CostDraft } from './EquipmentCostDialog'
@@ -225,61 +227,65 @@ function AssetCard({
         </button>
       </div>
       {expanded && (
-        <ol className="entry-timeline">
-          {history.map((event) => (
-            <li className="between" key={event.id}>
-              <div>
-                <small className="muted">{displayDate(eventDate(event))}</small>
-                {'type' in event ? (
-                  <>
-                    <h3>
-                      {txLabels[event.type]} · {names.characters.get(event.characterId)}
-                      {event.toCharacterId && ' → ' + names.characters.get(event.toCharacterId)}
-                    </h3>
-                    {(event.category || event.description) && (
-                      <p className="muted">
-                        {event.category} {event.description}
-                      </p>
+        <Paged rows={history}>
+          {(page) => (
+            <ol className="entry-timeline">
+              {page.map((event) => (
+                <li className="between" key={event.id}>
+                  <div>
+                    <small className="muted">{displayDate(eventDate(event))}</small>
+                    {'type' in event ? (
+                      <>
+                        <h3>
+                          {txLabels[event.type]} · {names.characters.get(event.characterId)}
+                          {event.toCharacterId && ' → ' + names.characters.get(event.toCharacterId)}
+                        </h3>
+                        {(event.category || event.description) && (
+                          <p className="muted">
+                            {event.category} {event.description}
+                          </p>
+                        )}
+                      </>
+                    ) : (
+                      <h3>평가</h3>
                     )}
-                  </>
-                ) : (
-                  <h3>평가</h3>
-                )}
-              </div>
-              <div className="row">
-                {'type' in event ? (
-                  <>
-                    <span className="num">
-                      <TransactionAmount data={data} tx={event} />
-                    </span>
-                    <EntryActions {...props} tx={event} names={names} open={open} />
-                  </>
-                ) : (
-                  <>
-                    <Money data={data} value={event.amount} />
-                    <div className="actions entry-tools">
-                      <button
-                        title="평가 수정"
-                        aria-label="평가 수정"
-                        onClick={() => evaluate({ item, edit: event })}
-                      >
-                        <Pencil size={15} />
-                      </button>
-                      <button
-                        className="danger"
-                        title="평가 삭제"
-                        aria-label="평가 삭제"
-                        onClick={() => remove(event)}
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </div>
-                  </>
-                )}
-              </div>
-            </li>
-          ))}
-        </ol>
+                  </div>
+                  <div className="row">
+                    {'type' in event ? (
+                      <>
+                        <span className="num">
+                          <TransactionAmount data={data} tx={event} />
+                        </span>
+                        <EntryActions {...props} tx={event} names={names} open={open} />
+                      </>
+                    ) : (
+                      <>
+                        <Money data={data} value={event.amount} />
+                        <div className="actions entry-tools">
+                          <button
+                            title="평가 수정"
+                            aria-label="평가 수정"
+                            onClick={() => evaluate({ item, edit: event })}
+                          >
+                            <Pencil size={15} />
+                          </button>
+                          <button
+                            className="danger"
+                            title="평가 삭제"
+                            aria-label="평가 삭제"
+                            onClick={() => remove(event)}
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Paged>
       )}
     </article>
   )
@@ -299,6 +305,7 @@ function inStatus({ state }: Asset, status: string) {
 }
 
 export function Items(props: PageProps) {
+  const { revision } = useNexonAccess()
   const { data } = props
   const [draft, open] = useState<Draft | null>(null)
   const [costDraft, addCosts] = useState<CostDraft | null>(null)
@@ -322,6 +329,7 @@ export function Items(props: PageProps) {
   const [selection, select] = useState('')
   const [signup, setSignup] = useState<{ slot?: string; profile?: NexonProfile } | null>(null)
   const [compare, setCompare] = useState<'lookup' | 'demo' | null>(null)
+  const [importing, setImporting] = useState(false)
   const { names, assets } = useMemo(() => portfolio(data), [data])
   const candidates = assets.filter(
     ({ item, state, owner }) =>
@@ -394,13 +402,21 @@ export function Items(props: PageProps) {
     <div className="stack gear-page">
       <div className="between gear-title">
         <h2>장비창</h2>
-        <button onClick={() => setCompare('lookup')}>
-          <ScanSearch />
-          장비 변동 비교
-        </button>
+        <div className="actions">
+          {!data.profile.demo && !first && (
+            <button onClick={() => setImporting(true)}>
+              <History />
+              강화 내역 가져오기
+            </button>
+          )}
+          <button onClick={() => setCompare('lookup')}>
+            <ScanSearch />
+            장비 변동 비교
+          </button>
+        </div>
       </div>
       <EquipmentWindow
-        key={JSON.stringify([accountId, character, active?.name, active?.world])}
+        key={JSON.stringify([revision, accountId, character, active?.name, active?.world])}
         character={active}
         roster={activeRoster}
         demo={data.profile.demo}
@@ -505,6 +521,14 @@ export function Items(props: PageProps) {
         </>
       )}
       <IconSource />
+      {importing && !data.profile.demo && !first && (
+        <HistoryImport
+          {...props}
+          roster={activeRoster}
+          initialOwner={ownerId}
+          close={() => setImporting(false)}
+        />
+      )}
       {signup !== null && (
         <FirstCharacter
           {...props}

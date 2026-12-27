@@ -4,7 +4,7 @@ import { Help } from '../../components/Help'
 import type { Character, Data, GameAccount } from '../../domain/model'
 import type { NexonProfile } from '../../providers/equipment'
 import { requestNexon } from '../../providers/nexon'
-import { publicRelay } from '../../providers/nexonConfig'
+import { useNexonAccess } from '../../components/NexonAccess'
 
 export function AccountField({
   accounts,
@@ -96,6 +96,7 @@ export function ProfileFields({
   edit?: Character
   profile?: NexonProfile
 }) {
+  const { run } = useNexonAccess()
   const initial = edit ?? profile
   const [name, setName] = useState(initial?.name ?? '')
   const [world, setWorld] = useState(initial?.world ?? '')
@@ -115,13 +116,17 @@ export function ProfileFields({
     setBusy(false)
     fail('')
   }
-  async function search() {
+  function search() {
     if (controller.current) return
     if (!name.trim()) {
       nickname.current?.focus()
       fail('검색할 닉네임을 입력하세요.')
       return
     }
+    run(lookup)
+  }
+  async function lookup() {
+    if (controller.current) return
     const cancel = new AbortController()
     controller.current = cancel
     setBusy(true)
@@ -188,10 +193,8 @@ export function ProfileFields({
               {busy ? '검색 중…' : '넥슨 캐릭터 검색'}
             </button>
             <Help label="넥슨 캐릭터 검색">
-              닉네임으로 월드·직업·레벨을 찾습니다.{' '}
-              {publicRelay
-                ? '검색할 때 닉네임을 메소장부 조회 서버를 통해 넥슨에 보냅니다. 검색 없이 직접 입력해도 됩니다.'
-                : '이 PC의 .env.local에 NEXON_API_KEY를 설정하고 npm run nexon을 실행하세요. 키가 없으면 직접 입력할 수 있습니다.'}
+              본인의 API 키로 넥슨에 닉네임을 보내 월드·직업·레벨을 찾습니다. 검색 없이 직접 입력해도
+              됩니다.
             </Help>
           </div>
         )}

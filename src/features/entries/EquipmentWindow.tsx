@@ -4,8 +4,8 @@ import { Help } from '../../components/Help'
 import { useBookScope } from '../../components/BookScope'
 import type { Character } from '../../domain/model'
 import { resultSchema, type Gear, type NexonProfile } from '../../providers/equipment'
-import { requestNexon } from '../../providers/nexon'
-import { publicRelay } from '../../providers/nexonConfig'
+import { hasEquipmentPreview, requestNexon } from '../../providers/nexon'
+import { useNexonAccess } from '../../components/NexonAccess'
 import { avatarSource, boardSlots, groupEquipment } from '../../providers/equipmentWindow'
 import { Modal } from '../../components/shared'
 import { EquippedImage, GearTooltip } from './GearTooltip'
@@ -56,6 +56,7 @@ function GearDetails({ item }: { item: Gear }) {
 }
 
 export function EquipmentWindow({ character, roster, demo, register, addCharacter, onEquipment }: Props) {
+  const { run } = useNexonAccess()
   const scope = useBookScope()
   const tooltip = useSlotTooltip()
   const [inspectGear, setInspectGear] = useState<Gear>()
@@ -63,11 +64,13 @@ export function EquipmentWindow({ character, roster, demo, register, addCharacte
   const [cashMode, setCashMode] = useState(false)
   const [input, setInput] = useState('')
   const [preview, setPreview] = useState('')
-  const [refresh, setRefresh] = useState(0)
+  const [refresh, setRefresh] = useState(() =>
+    !demo && character && hasEquipmentPreview(character.name) ? 1 : 0,
+  )
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [error, setError] = useState('')
   const [imageError, setImageError] = useState('')
-  const needsLookup = !!publicRelay && !!character && !demo && !refresh
+  const needsLookup = !!character && !demo && !refresh
   const name = demo || needsLookup ? '' : (character?.name ?? preview)
   const world = character?.world
   const ownerId = character?.id
@@ -236,14 +239,12 @@ export function EquipmentWindow({ character, roster, demo, register, addCharacte
           <div className="row">
             <h2>{picker ? '캐릭터 선택' : cashMode ? '치장 장비' : '착용 장비'}</h2>
             <Help label="착용 장비">
-              {publicRelay
-                ? '장비 조회를 누르면 닉네임을 메소장부 조회 서버를 통해 넥슨에 보내 장비와 치장을 불러옵니다. 새로고침해도 최근 조회 결과가 표시될 수 있습니다. '
-                : '캐릭터를 선택하면 PC 연결 프로그램이 닉네임으로 현재 장비와 치장을 불러옵니다. 연결 명령은 npm run nexon입니다. '}
-              장비 등록을 누르고 구매를 저장해야 장부에 기록됩니다.
+              장비 조회를 누르면 개인 키로 넥슨에서 착용 장비와 치장을 불러옵니다. 조회 후 3분 동안 이전
+              결과가 보일 수 있습니다. 장비 등록을 누르고 구매를 저장해야 장부에 기록됩니다.
             </Help>
           </div>
           {needsLookup && (
-            <button type="button" onClick={reload}>
+            <button type="button" onClick={() => run(reload)}>
               <Search />
               장비 조회
             </button>
@@ -255,7 +256,7 @@ export function EquipmentWindow({ character, roster, demo, register, addCharacte
               aria-label="장비 새로고침"
               title="장비 새로고침"
               disabled={busy}
-              onClick={reload}
+              onClick={() => run(reload)}
             >
               <RefreshCw className={busy ? 'equip-loading' : undefined} />
             </button>
@@ -267,8 +268,10 @@ export function EquipmentWindow({ character, roster, demo, register, addCharacte
             onSubmit={(e) => {
               e.preventDefault()
               if (!input.trim() || busy) return
-              setPreview(input.trim())
-              reload()
+              run(() => {
+                setPreview(input.trim())
+                reload()
+              })
             }}
           >
             <input

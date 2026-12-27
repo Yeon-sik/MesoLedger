@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { lookup } from '../../scripts/nexon.mjs'
+import { lookup } from './nexon-fixture.mjs'
 
 const body = { name: ' 단풍 ', dates: [], profileOnly: true }
 
@@ -30,7 +30,7 @@ it('기본 정보 요청에 비교 날짜나 잘못된 옵션이 있거나 키�
   const request = vi.fn()
   await expect(lookup({ ...body, dates: ['2025-01-01'] }, 'key', request)).rejects.toThrow(/날짜/)
   await expect(lookup({ ...body, profileOnly: 'true' }, 'key', request)).rejects.toThrow()
-  await expect(lookup(body, '', request)).rejects.toThrow(/KEY/)
+  await expect(lookup(body, '', request)).rejects.toThrow(/API 키/)
   expect(request).not.toHaveBeenCalled()
 })
 

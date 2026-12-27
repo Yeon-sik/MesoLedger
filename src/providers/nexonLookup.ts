@@ -1,3 +1,4 @@
+import { NexonClient, NexonError } from './nexonClient'
 import { z } from 'zod'
 
 const input = z.strictObject({
@@ -52,13 +53,12 @@ const windowItem = comparisonItem.extend({
   potential_option_flag: optionFlag,
   additional_potential_option_flag: optionFlag,
 })
-const equipment = z.object({
+const windowEquipment = z.object({
   preset_no: z.number().int().nullish(),
-  item_equipment: z.array(comparisonItem).max(100),
+  item_equipment: z.array(windowItem).max(100),
 })
-const windowEquipment = equipment.extend({ item_equipment: z.array(windowItem).max(100) })
 
-function tooltipStats(stats) {
+function tooltipStats(stats: z.infer<typeof optionStats>) {
   return Object.fromEntries(
     Object.entries(stats ?? {})
       .filter(([, value]) => value != null && value !== '')
@@ -66,9 +66,10 @@ function tooltipStats(stats) {
   )
 }
 
-function gearDetail(item) {
+function gearDetail(item: z.infer<typeof windowItem>) {
   const { base_equipment_level: level, ...base } = tooltipStats(item.item_base_option)
-  const lines = (prefix) => [1, 2, 3].map((n) => item[prefix + n]).filter(Boolean)
+  const lines = (prefix: 'potential_option_' | 'additional_potential_option_') =>
+    ([1, 2, 3] as const).map((n) => item[`${prefix}${n}`]).filter(Boolean)
   return {
     part: item.item_equipment_part ?? '',
     ...(item.cuttable_count && /^\d+$/.test(item.cuttable_count) && Number(item.cuttable_count) < 255
@@ -131,57 +132,22 @@ const androidEquipment = z.union([
     .object({ android_name: z.string().min(1), android_icon: z.string().min(1) })
     .transform(({ android_name, android_icon }) => ({ name: android_name, icon: android_icon })),
 ])
-export class ApiError extends Error {}
-export class NexonLimitError extends ApiError {}
-export function parseQuery(body) {
+function parseQuery(body: unknown) {
   const { name, dates, profileOnly, equipmentWindow } = input.parse(body)
   if (equipmentWindow && (profileOnly || dates.length))
-    throw new ApiError('현재 장비 창은 기본 정보 전용 조회나 날짜 비교와 함께 요청할 수 없습니다.')
+    throw new NexonError('현재 장비 창은 기본 정보 전용 조회나 날짜 비교와 함께 요청할 수 없습니다.')
   if (profileOnly && dates.length)
-    throw new ApiError('캐릭터 기본 정보 조회에는 날짜를 지정할 수 없습니다.')
+    throw new NexonError('캐릭터 기본 정보 조회에는 날짜를 지정할 수 없습니다.')
   const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10)
   if (new Set(dates).size !== dates.length || dates.some((d) => d >= today))
-    throw new ApiError('한국 시간 기준 어제 이전의 날짜를 선택하세요.')
+    throw new NexonError('한국 시간 기준 어제 이전의 날짜를 선택하세요.')
   return { name, dates, profileOnly, equipmentWindow }
 }
 
-export async function lookup(body, key, request = fetch, signal, cache) {
+export async function lookup(body: unknown, client: NexonClient, signal?: AbortSignal) {
   const { name, dates, profileOnly, equipmentWindow } = parseQuery(body)
-  if (!key) throw new ApiError('연결 프로그램에 NEXON_API_KEY가 설정되지 않았습니다.')
-  async function get(path, params, schema) {
-    const url = new URL('https://open.api.nexon.com/maplestory/v1/' + path)
-    url.search = new URLSearchParams(params)
-    const load = async () => {
-      const timeout = AbortSignal.timeout(8000)
-      const r = await request(url, {
-        headers: { 'x-nxopen-api-key': key },
-        redirect: 'error',
-        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-      })
-      const json = await r.json()
-      if (!r.ok) {
-        const code = json?.error?.name
-        if (r.status === 429 || code === 'OPENAPI00007')
-          throw new NexonLimitError('조회 한도를 초과했습니다. 잠시 후 다시 시도하세요.')
-        if (
-          [401, 403].includes(r.status) ||
-          ['OPENAPI00002', 'OPENAPI00003', 'OPENAPI00011'].includes(code)
-        )
-          throw new ApiError('넥슨 키와 허용 IP, 이용 권한을 확인하세요.')
-        if (params.date && r.status === 400 && ['OPENAPI00004', 'OPENAPI00009'].includes(code)) return null
-        throw new ApiError('넥슨 조회 실패. 닉네임, 공개 여부와 키 설정을 확인하세요.')
-      }
-      return schema.parse(json)
-    }
-    if (!cache) return load()
-    const ttl = params.date ? 86400 : ['id', 'character/basic'].includes(path) ? 600 : 180
-    const variant = schema === windowEquipment ? 'detail' : 'standard'
-    // Only the Android schema uses null for a confirmed unequipped slot.
-    // A null historical frame still needs a retry when the data becomes available.
-    return cache.get(variant + ':' + url.href, ttl, load, { cacheNull: schema === androidEquipment })
-  }
-  const { ocid } = await get('id', { character_name: name }, identity)
-  const basic = await get('character/basic', { ocid }, profile)
+  const { ocid } = identity.parse(await client.get('id', { character_name: name }, signal))
+  const basic = profile.parse(await client.get('character/basic', { ocid }, signal))
   const character = {
     name: basic.character_name,
     world: basic.world_name,
@@ -192,25 +158,23 @@ export async function lookup(body, key, request = fetch, signal, cache) {
   if (profileOnly) return { profile: character }
   const frames = []
   for (const day of ['', ...dates.sort().reverse()]) {
-    const response = await get(
-      'character/item-equipment',
-      day ? { ocid, date: day } : { ocid },
-      equipmentWindow ? windowEquipment : equipment,
-    )
+    const raw = await client.get('character/item-equipment', day ? { ocid, date: day } : { ocid }, signal)
+    // Richer fields are consumed only in the equipment window.
+    const response = raw === null ? null : windowEquipment.parse(raw)
     frames.push({
       day,
       preset: response?.preset_no ?? null,
       items:
         response?.item_equipment.map((item) => {
-          const stats = (o) =>
+          const stats = (o: z.infer<typeof optionStats>) =>
             Object.entries(o ?? {})
               .filter(([, v]) => v != null && v !== '0')
               .sort(([a], [b]) => a.localeCompare(b))
               .map(([k, v]) => k + ' ' + v)
               .join(' · ')
-          const potential = (prefix) =>
-            ['grade', '1', '2', '3']
-              .map((k) => item[prefix + k])
+          const potential = (prefix: 'potential_option_' | 'additional_potential_option_') =>
+            (['grade', '1', '2', '3'] as const)
+              .map((k) => item[`${prefix}${k}`])
               .filter(Boolean)
               .join(' / ')
           return {
@@ -235,11 +199,18 @@ export async function lookup(body, key, request = fetch, signal, cache) {
   if (!equipmentWindow) return result
   // Missing means the optional endpoint was unavailable, [] / null means unequipped.
   const [cash, android] = await Promise.allSettled([
-    get('character/cashitem-equipment', { ocid }, cashEquipment),
-    get('character/android-equipment', { ocid }, androidEquipment),
+    client
+      .get('character/cashitem-equipment', { ocid }, signal)
+      .then((value) => cashEquipment.parse(value)),
+    client
+      .get('character/android-equipment', { ocid }, signal)
+      .then((value) => androidEquipment.parse(value)),
   ])
   signal?.throwIfAborted()
-  if (cash.status === 'fulfilled' && cash.value !== undefined) result.cash = cash.value
-  if (android.status === 'fulfilled') result.android = android.value
-  return result
+  client.signal.throwIfAborted()
+  return {
+    ...result,
+    ...(cash.status === 'fulfilled' && cash.value !== undefined && { cash: cash.value }),
+    ...(android.status === 'fulfilled' && { android: android.value }),
+  }
 }

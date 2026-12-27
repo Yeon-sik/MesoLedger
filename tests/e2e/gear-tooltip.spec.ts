@@ -1,55 +1,52 @@
 import { expect, test, type Page } from '@playwright/test'
-import type { Gear } from '../../src/providers/equipment'
+import { connectForLookup, mockNexon, profile } from './nexon-mock'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const character = '봄단풍'
-const staff: Gear = {
-  slot: '무기',
+const staff = {
   name: '아케인셰이드 스태프',
   icon: 'https://open.api.nexon.com/static/maplestory/item/icon/KEMKJFJF',
-  grade: '레전드리',
-  fields: { 스타포스: '22', '주문서 강화': '9', '전체 옵션': 'magic_power 758' },
-  detail: {
-    part: '스태프',
-    level: '200',
-    levelIncrease: '0',
-    base: { magic_power: '347' },
-    add: { magic_power: '170' },
-    etc: { magic_power: '99' },
-    starforceOption: { magic_power: '142' },
-    exceptional: {},
-    total: { magic_power: '758' },
-    starforce: '22',
-    starforceScrollFlag: '0',
-    scrollUpgrade: '9',
-    scrollUpgradableCount: '0',
-    scrollResilienceCount: '0',
-    goldenHammerFlag: '1',
-    potentialGrade: '레전드리',
-    potentialFlag: 'false',
-    potential: ['마력 : +12%', '보스 몬스터 공격 시 데미지 : +35%'],
-    additionalPotentialGrade: '유니크',
-    additionalPotentialFlag: 'false',
-    additionalPotential: ['INT : +6%'],
-  },
 }
-
 test.beforeEach(async ({ page }) => {
-  await page.route('https://open.api.nexon.com/**', (route) => route.abort())
-  await page.route('http://127.0.0.1:4397/equipment', (route) => {
-    expect(route.request().postDataJSON()).toEqual({ name: character, dates: [], equipmentWindow: true })
-    return route.fulfill({
-      json: {
-        profile: { name: character, world: '루나', job: '비숍', level: 275 },
-        frames: [{ day: '', preset: 1, items: [staff] }],
-        cash: [],
-        android: null,
-      },
-    })
+  await page.route('https://open.api.nexon.com/static/**', (route) => route.abort())
+  await mockNexon(page, (path, url) => {
+    if (path === 'id') expect(url.searchParams.get('character_name')).toBe(character)
+    if (path === 'character/basic') return profile(character)
+    if (path === 'character/item-equipment')
+      return {
+        preset_no: 1,
+        item_equipment: [
+          {
+            item_equipment_slot: '무기',
+            item_equipment_part: '스태프',
+            item_name: staff.name,
+            item_icon: staff.icon,
+            item_base_option: { base_equipment_level: '200', magic_power: '347' },
+            item_add_option: { magic_power: '170' },
+            item_etc_option: { magic_power: '99' },
+            item_starforce_option: { magic_power: '142' },
+            item_total_option: { magic_power: '758' },
+            starforce: '22',
+            starforce_scroll_flag: '0',
+            scroll_upgrade: '9',
+            scroll_upgradable_count: '0',
+            scroll_resilience_count: '0',
+            golden_hammer_flag: '1',
+            potential_option_grade: '레전드리',
+            potential_option_flag: 'false',
+            potential_option_1: '마력 : +12%',
+            potential_option_2: '보스 몬스터 공격 시 데미지 : +35%',
+            additional_potential_option_grade: '유니크',
+            additional_potential_option_flag: 'false',
+            additional_potential_option_1: 'INT : +6%',
+          },
+        ],
+      }
   })
   await page.goto('app/items/')
   await page.getByLabel('미리 볼 닉네임').fill(character)
   await button(page, '장비 조회').click()
+  await connectForLookup(page)
   await expect(page.locator('.equip-look')).toContainText(character)
 })
 
@@ -115,6 +112,10 @@ test('장비 툴팁을 확인한 뒤 구매와 강화 비용을 한 번에 저�
   await expect(transactions.filter({ hasText: '주문의 흔적' })).toContainText('2,000만 메소')
   await page.goto('app/items/')
   await expect(card).toContainText('34억 2,000만 메소')
+  // A full navigation clears the key. Reconnect before matching live gear to this asset.
+  await button(page, '장비 조회').click()
+  await connectForLookup(page)
+  await expect(page.locator('.equip-focus')).toContainText(staff.name)
   await expect(card.getByRole('button', { name: '비용 추가', exact: true })).toBeEnabled()
   await card.getByRole('button', { name: '전체 이력 3건' }).click()
   const history = card.getByRole('listitem')

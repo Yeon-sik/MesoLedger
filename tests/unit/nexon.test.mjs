@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest'
-import { lookup } from '../../scripts/nexon.mjs'
+import { lookup } from './nexon-fixture.mjs'
 import { changes } from '../../src/providers/equipment'
 it('한 번 확인한 OCID로 날짜별 장비를 비교하고 비밀키를 제외한다', async () => {
   const calls = []
@@ -47,7 +47,7 @@ it('한 번 확인한 OCID로 날짜별 장비를 비교하고 비밀키를 제�
 })
 it('키 없음, 호출 제한, 미래 비교일을 구분한다', async () => {
   const data = { name: '단풍', dates: [] }
-  await expect(lookup(data, '')).rejects.toThrow(/KEY/)
+  await expect(lookup(data, '')).rejects.toThrow(/API 키/)
   await expect(lookup(data, 'mock', async () => Response.json({}, { status: 429 }))).rejects.toThrow(/한도/)
   await expect(lookup({ ...data, dates: ['2099-01-01'] }, 'mock')).rejects.toThrow(/날짜/)
 })

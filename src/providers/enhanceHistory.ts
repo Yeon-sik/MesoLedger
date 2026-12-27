@@ -87,10 +87,7 @@ const soul = [20_000_000, 40_000_000, 65_000_000, 88_000_000]
 
 function unitPrice(kind: Kind, row: RecordData) {
   if (kind !== 'potential' && kind !== 'soul-potential') return
-  if (
-    row.upgrade_guarantee ||
-    /등급.*(?:상승|업)|승급|rank.?up/i.test(row.item_upgrade_result ?? '')
-  )
+  if (row.upgrade_guarantee || /등급.*(?:상승|업)|승급|rank.?up/i.test(row.item_upgrade_result ?? ''))
     return
   const prefix =
     kind === 'soul-potential'
@@ -163,7 +160,10 @@ function invalid(): never {
   throw Error('넥슨 강화 내역의 JSON 형식과 필수 항목을 확인하세요.')
 }
 
-export async function parseHistory(inputs: unknown[], character: { name: string; world: string }) {
+export async function parseHistory(
+  inputs: unknown[] | AsyncIterable<unknown>,
+  character: { name: string; world: string },
+) {
   const events = new Map<string, EnhanceEvent>()
   const nickname = character.name.trim().toLowerCase()
   const world = character.world.trim()
@@ -171,8 +171,8 @@ export async function parseHistory(inputs: unknown[], character: { name: string;
   let excluded = 0
   let partial = false
   let total = 0
-  if (!inputs.length || !nickname || !world) invalid()
-  for (const input of inputs) {
+  if (!nickname || !world || (Array.isArray(inputs) && !inputs.length)) invalid()
+  for await (const input of inputs) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) invalid()
     const page = input as Record<string, unknown>
     partial ||= !!page.next_cursor

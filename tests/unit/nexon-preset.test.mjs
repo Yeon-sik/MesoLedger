@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
-import { lookup } from '../../scripts/nexon.mjs'
+import { lookup } from './nexon-fixture.mjs'
 import { resultSchema } from '../../src/providers/equipment'
 
-it('조회 시점마다 적용된 프리셋만 전달하고 이전 연결 프로그램 응답도 허용한다', async () => {
+it('조회 시점마다 적용된 프리셋만 전달하고 프리셋이 없는 응답도 허용한다', async () => {
   const result = await lookup({ name: '단풍', dates: ['2025-11-01'] }, 'test-key', async (url) => {
     if (url.pathname.endsWith('/id')) return Response.json({ ocid: 'abc' })
     if (url.pathname.endsWith('/basic'))

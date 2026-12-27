@@ -1,6 +1,4 @@
 node_modules/
-.wrangler/
-.dev.vars*
 public/ocr/kor.traineddata.gz
 dist/
 .astro/

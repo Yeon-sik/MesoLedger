@@ -112,6 +112,39 @@
   font-size: 0.84rem;
   padding-right: 4px;
 }
+.side-bottom .nexon-status[data-connected='true'],
+.nexon-key .row > svg {
+  color: var(--positive);
+}
+.nexon-key > .row {
+  flex-wrap: nowrap;
+}
+.nexon-key .row > svg {
+  flex-shrink: 0;
+}
+.nexon-key small,
+.nexon-key details p {
+  line-height: 1.6;
+}
+.nexon-key details p {
+  font-size: 0.92rem;
+  margin-block: 0.7rem;
+  color: var(--muted);
+}
+.nexon-key summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.nexon-key a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--purple);
+  font-size: 0.9rem;
+}
+dialog:has(.nexon-key) {
+  width: min(496px, 96vw);
+}
 .workspace {
   outline: none;
   margin-left: var(--side);

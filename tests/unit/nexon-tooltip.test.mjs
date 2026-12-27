@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { lookup } from '../../scripts/nexon.mjs'
+import { lookup } from './nexon-fixture.mjs'
 import { changes, resultSchema } from '../../src/providers/equipment'
 
 const body = { name: '단풍', dates: [], equipmentWindow: true }

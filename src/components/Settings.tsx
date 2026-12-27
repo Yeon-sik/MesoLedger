@@ -14,6 +14,7 @@ import {
 } from '../database'
 import { emptyData, type Data } from '../domain/model'
 import { appUrl, href } from '../site'
+import { NexonSettings } from './NexonAccess'
 
 const count = (data: Data) =>
   '계정 ' +
@@ -110,6 +111,7 @@ export function Settings({ data, save }: PageProps) {
   }
   return (
     <div className="stack settings">
+      <NexonSettings />
       <section className="panel stack">
         <div className="between">
           <div className="row">

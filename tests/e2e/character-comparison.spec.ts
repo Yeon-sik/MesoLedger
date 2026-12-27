@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 
 test('예시 비교는 키나 장부 없이 동작하고 구간·프리셋·부위가 일치한다', async ({ page }) => {
   let requests = 0
-  await page.route('http://127.0.0.1:4397/equipment', (route) => {
+  await page.route('https://open.api.nexon.com/maplestory/v1/**', (route) => {
     requests++
     return route.abort()
   })

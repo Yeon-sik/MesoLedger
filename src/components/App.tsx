@@ -20,6 +20,7 @@ import {
   DatabaseBackup,
   Search,
   Keyboard,
+  KeyRound,
 } from 'lucide-react'
 import { matchesSearch } from '../domain/search'
 import { load, save as commit, subscribe, type Snapshot } from '../database'
@@ -31,6 +32,7 @@ import { Help } from './Help'
 import { Characters, Transactions, Items, QuickTransaction } from '../features/entries'
 import { Dashboard, Analytics, Scenarios, Time } from '../features/insights'
 import { Settings } from './Settings'
+import { NexonAccess, useNexonAccess } from './NexonAccess'
 import { BookScopeProvider, ScopeBar } from './BookScope'
 
 const views = {
@@ -62,7 +64,7 @@ const keywords: Record<Page, string> = {
   time: '플레이 기록 타이머',
   analytics: '분석 주보 보스 사냥',
   scenarios: '시나리오 회수기간',
-  settings: '백업 복원 테마 설정 초기화 JSON',
+  settings: '백업 복원 테마 설정 초기화 JSON 넥슨 API 키 연결',
 }
 function PageFinder({ go, close }: { go: (page: Page) => void; close: () => void }) {
   const [query, search] = useState('')
@@ -131,6 +133,15 @@ function PageFinder({ go, close }: { go: (page: Page) => void; close: () => void
 }
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : '저장소를 사용할 수 없습니다.')
 export default function App({ initial }: { initial: Page }) {
+  return (
+    <NexonAccess>
+      <Ledger initial={initial} />
+    </NexonAccess>
+  )
+}
+
+function Ledger({ initial }: { initial: Page }) {
+  const nexon = useNexonAccess()
   const [page, setPage] = useState(initial)
   const [menu, toggle] = useState(false)
   const [finder, find] = useState(false)
@@ -372,6 +383,17 @@ export default function App({ initial }: { initial: Page }) {
             })}
           </nav>
           <div className="side-bottom">
+            <button
+              className="nexon-status"
+              data-connected={nexon.connected}
+              onClick={() => {
+                toggle(false)
+                nexon.manage()
+              }}
+            >
+              <KeyRound size={18} />
+              {nexon.connected ? '넥슨 API 연결됨' : '넥슨 API 연결'}
+            </button>
             <a href={href('guide/')}>
               <BookOpen size={18} />
               이용 가이드

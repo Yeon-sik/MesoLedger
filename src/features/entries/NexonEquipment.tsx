@@ -12,7 +12,7 @@ import {
   type NexonProfile,
 } from '../../providers/equipment'
 import { requestNexon } from '../../providers/nexon'
-import { publicRelay } from '../../providers/nexonConfig'
+import { useNexonAccess } from '../../components/NexonAccess'
 import { GearIcon, IconSource } from './GearArt'
 import './nexon-equipment.css'
 
@@ -20,7 +20,7 @@ type Result = z.infer<typeof resultSchema>
 type Frame = Result['frames'][number]
 type Change = ReturnType<typeof changes>[number]
 
-// Standalone fixture. It never reads the ledger or goes through the relay.
+// Standalone fixture. It never reads the ledger or calls Nexon.
 const staff = (stars: number): Gear => ({
   slot: '무기',
   name: '제네시스 스태프',
@@ -264,6 +264,7 @@ export function NexonEquipment({
   startDemo?: boolean
   onRegister?: (profile: NexonProfile) => void
 }) {
+  const { run } = useNexonAccess()
   const [demo, setDemo] = useState(startDemo)
   const [name, setName] = useState(initial)
   const [period, setPeriod] = useState('date')
@@ -303,13 +304,7 @@ export function NexonEquipment({
       setResult({ ...parsed, fetchedAt })
     } catch (e) {
       if (!cancel.signal.aborted)
-        fail(
-          e instanceof TypeError && !publicRelay
-            ? '연결 프로그램을 찾지 못했습니다. 처음 연결하는 방법을 확인하세요.'
-            : e instanceof Error && e.name === 'Error'
-              ? e.message
-              : '넥슨 연결을 확인하고 다시 조회하세요.',
-        )
+        fail(e instanceof Error && e.name === 'Error' ? e.message : '넥슨 연결을 확인하고 다시 조회하세요.')
     } finally {
       controller.current = null
       setBusy(false)
@@ -340,7 +335,7 @@ export function NexonEquipment({
               }}
               onSubmit={(e) => {
                 e.preventDefault()
-                void search()
+                run(search)
               }}
             >
               <label>
@@ -389,28 +384,21 @@ export function NexonEquipment({
             )}
             <div className="between ml-gear-assist">
               <details>
-                <summary>{publicRelay ? '장비 조회 안내' : '처음 연결하는 방법'}</summary>
-                {publicRelay ? (
-                  <p>
-                    개인 API 키 없이 조회할 수 있습니다. 이용량이 많으면 보안 확인이 표시되거나 조회가 잠시
-                    제한될 수 있습니다. 장부 입력과 저장은 계속 사용할 수 있습니다.
-                  </p>
-                ) : (
-                  <p>
-                    메소장부 폴더의 <code>.env.local</code>에 발급받은 <code>NEXON_API_KEY</code>를 설정하고
-                    같은 PC에서 <code>npm run nexon</code>을 실행하세요. 종료는 Ctrl+C입니다.
-                  </p>
-                )}
+                <summary>장비 조회 안내</summary>
+                <p>
+                  본인의 메이플스토리 API 키를 연결하세요. 기본 정보와 현재 장비는 3회, 비교 날짜마다 1회씩
+                  더 조회합니다. 조회 결과는 자동 저장되지 않습니다.
+                </p>
                 <a href="https://openapi.nexon.com/ko/game/maplestory/" target="_blank" rel="noreferrer">
                   넥슨 Open API ↗
                 </a>
               </details>
               <div className="row">
-                <small>{publicRelay ? '넥슨 Open API' : 'PC 연결 필요'} · 조회 전용</small>
+                <small>넥슨 Open API · 조회 전용</small>
                 <Help label="넥슨 조회 안내">
-                  조회할 때만 {publicRelay ? '메소장부 조회 서버를' : '이 PC의 연결 프로그램을'} 통해 넥슨에
-                  닉네임과 날짜를 보냅니다. 조회 결과는 장부에 자동 저장되지 않습니다. 캐시 장비는 제외하며
-                  최신 반영에 약 15분이 걸릴 수 있습니다. 전일 정보는 한국 시간 오전 2시 이후 확인하세요.
+                  조회할 때만 넥슨에 닉네임과 날짜를 보냅니다. 조회 결과는 장부에 자동 저장되지 않습니다.
+                  캐시 장비는 제외하며 최신 반영에 약 15분이 걸릴 수 있습니다. 전일 정보는 한국 시간 오전
+                  2시 이후 확인하세요.
                 </Help>
               </div>
             </div>

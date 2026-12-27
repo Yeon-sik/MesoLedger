@@ -6,7 +6,10 @@ export type Equipment = ReturnType<typeof resultSchema.parse>
 type Entry = { data: Profile | Equipment; expires: number; timer: ReturnType<typeof setTimeout> }
 const entries = new Map<string, Entry>()
 
-// The relay sorts dates independently of their order on the wire.
+export function clearLookups() {
+  for (const key of entries.keys()) remove(key)
+}
+
 export function lookupKey(query: Lookup) {
   return JSON.stringify([
     query.name.trim(),
@@ -34,16 +37,9 @@ function put(key: string, data: Profile | Equipment, seconds: number) {
   entries.set(key, { data, expires: Date.now() + seconds * 1000, timer })
 }
 
-export function rememberLookup(key: string, query: Lookup, data: Profile | Equipment, remaining: number) {
-  if (
-    !Number.isSafeInteger(remaining) ||
-    data.profile.name.toLowerCase() !== query.name.trim().toLowerCase()
-  )
-    return
-  // Even historical comparisons include today's equipment, so the 24-hour history TTL never
-  // applies to the combined result. The relay reports the earliest expiry across the lookup.
-  const ttl = Math.min(query.profileOnly ? 600 : 180, remaining)
-  if (ttl <= 0) return
+export function rememberLookup(key: string, query: Lookup, data: Profile | Equipment) {
+  if (data.profile.name.toLowerCase() !== query.name.trim().toLowerCase()) return
+  const ttl = query.profileOnly ? 600 : 180
   if ('frames' in data) {
     // [] and null mean unequipped for cash and android respectively. Missing means unavailable.
     if (query.equipmentWindow && (data.cash === undefined || data.android === undefined)) return

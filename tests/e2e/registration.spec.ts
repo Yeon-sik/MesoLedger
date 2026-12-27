@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-const relay = 'http://127.0.0.1:4397/equipment'
+import { connectForLookup, mockNexon } from './nexon-mock'
 const button = (scope: Page | Locator, name: string) => scope.getByRole('button', { name, exact: true })
 
 async function openWithAccount(page: Page) {
@@ -17,12 +17,8 @@ async function openWithAccount(page: Page) {
 
 test('캐릭터 추가 중 새 계정과 조회한 기본 정보를 함께 저장한다', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 })
-  const requests: unknown[] = []
-  await page.route(relay, (route) => {
-    requests.push(route.request().postDataJSON())
-    return route.fulfill({
-      json: { profile: { name: '봄단풍', world: '루나', job: '비숍', level: 275 } },
-    })
+  const requests = await mockNexon(page, (path, url) => {
+    if (path === 'id') expect(Object.fromEntries(url.searchParams)).toEqual({ character_name: '봄단풍' })
   })
   const modal = await openWithAccount(page)
   await button(modal, '계정 추가').click()
@@ -31,8 +27,9 @@ test('캐릭터 추가 중 새 계정과 조회한 기본 정보를 함께 저�
   await modal.getByLabel('메모 (선택)').fill('목요일 정산')
   await modal.getByLabel('닉네임').fill('봄단풍')
   await button(modal, '넥슨 캐릭터 검색').click()
+  await connectForLookup(page)
   await expect(button(modal, '정보 적용')).toBeVisible()
-  expect(requests).toEqual([{ name: '봄단풍', dates: [], profileOnly: true }])
+  expect(requests).toEqual(['notice', 'id', 'character/basic'])
   await expect(modal.getByLabel('월드')).toHaveValue('')
   expect(await modal.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
   await button(modal, '정보 적용').click()
@@ -73,10 +70,11 @@ test('중복 계정으로 저장을 거절하고 취소하면 계정이나 캐�
 })
 
 test('조회 연결에 실패해도 닉네임을 유지하고 기존 계정에 직접 등록한다', async ({ page }) => {
-  await page.route(relay, (route) => route.abort())
+  await mockNexon(page, (_path, _url, route) => route.abort())
   const modal = await openWithAccount(page)
   await modal.getByLabel('닉네임').fill('여름단풍')
   await button(modal, '넥슨 캐릭터 검색').click()
+  await connectForLookup(page)
   await expect(modal.getByRole('alert')).toBeVisible()
   await expect(modal.getByLabel('닉네임')).toHaveValue('여름단풍')
   await modal.getByLabel('월드').fill('스카니아')
@@ -86,17 +84,14 @@ test('조회 연결에 실패해도 닉네임을 유지하고 기존 계정에 �
 })
 
 test('닉네임 변경 시 이전 결과를 지우고 기존 계정으로 돌아갈 수 있다', async ({ page }) => {
-  await page.route(relay, (route) =>
-    route.fulfill({
-      json: { profile: { name: '달빛단풍', world: '루나', job: '비숍', level: 275 } },
-    }),
-  )
+  await mockNexon(page)
   const modal = await openWithAccount(page)
   await button(modal, '계정 추가').click()
   await modal.getByLabel('계정 이름').fill('임시 계정')
   const name = modal.getByLabel('닉네임')
   await name.fill('달빛단풍')
   await name.press('Enter')
+  await connectForLookup(page)
   await expect(button(modal, '정보 적용')).toBeVisible()
   await name.fill('햇빛단풍')
   await expect(button(modal, '정보 적용')).toHaveCount(0)
@@ -109,20 +104,14 @@ test('닉네임 변경 시 이전 결과를 지우고 기존 계정으로 돌아
 })
 
 test('장비 검색에서 기본 정보만 넘겨받아 첫 계정에 등록한다', async ({ page }) => {
-  await page.route(relay, (route) =>
-    route.fulfill({
-      json: {
-        profile: { name: '별단풍', world: '루나', job: '비숍', level: 275 },
-        frames: [{ day: '', items: [] }],
-      },
-    }),
-  )
+  await mockNexon(page)
   await page.goto('app/characters/')
   await button(page, '넥슨 캐릭터 검색').click()
   const modal = page.getByRole('dialog')
   await modal.getByLabel('검색할 닉네임').fill('별단풍')
   await modal.getByLabel('비교 기간').selectOption('current')
   await button(modal, '장비 조회').click()
+  await connectForLookup(page)
   await button(modal, '이 캐릭터 추가').click()
   await expect(modal.getByLabel('닉네임')).toHaveValue('별단풍')
   await expect(modal.getByLabel('레벨')).toHaveValue('275')
