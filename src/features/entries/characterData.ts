@@ -17,6 +17,16 @@ export function saveAccount(data: Data, name: string, edit?: GameAccount): Data 
   }
 }
 
+export function appendCharacters(data: Data, additions: Character[]): Data {
+  if (!additions.length) throw Error('등록할 캐릭터를 선택하세요.')
+  return {
+    ...data,
+    characters: [...data.characters, ...additions],
+    wallets: [...data.wallets, ...additions.flatMap((c) => makeWallets(c.id))],
+    settings: { ...data.settings, lastCharacterId: additions[0].id },
+  }
+}
+
 export function saveCharacter(original: Data, form: FormData, edit?: Character): Data {
   // Build both records in memory. EntryForm persists them once all fields are valid.
   const data = form.has('alias') ? saveAccount(original, field(form, 'alias')) : original
@@ -48,12 +58,10 @@ export function saveCharacter(original: Data, form: FormData, edit?: Character):
   ) {
     throw Error('같은 계정과 월드에 이미 등록한 닉네임입니다.')
   }
+  if (!edit) return appendCharacters(data, [character])
   return {
     ...data,
-    characters: edit
-      ? data.characters.map((c) => (c.id === edit.id ? character : c))
-      : [...data.characters, character],
-    wallets: edit ? data.wallets : [...data.wallets, ...makeWallets(character.id)],
+    characters: data.characters.map((c) => (c.id === edit.id ? character : c)),
     settings: character.archived ? data.settings : { ...data.settings, lastCharacterId: character.id },
   }
 }

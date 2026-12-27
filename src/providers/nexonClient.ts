@@ -1,6 +1,7 @@
 // A key is scoped to one tab. Only this module constructs authenticated requests.
 const endpoints = [
   'notice',
+  'character/list',
   'id',
   'character/basic',
   'character/item-equipment',
@@ -131,6 +132,10 @@ export class NexonClient {
       )
         return null
       if (path === 'notice') throw new NexonError(denied)
+      if (path === 'character/list')
+        throw new NexonError(
+          '보유 캐릭터를 조회하지 못했습니다. 본인의 메이플스토리 키와 조회 권한을 확인하세요.',
+        )
       if (path.startsWith('history/'))
         throw new NexonError('강화 내역을 조회하지 못했습니다. 조회 기간과 키의 권한을 확인하세요.')
       throw new NexonError('넥슨 조회 실패. 닉네임과 공개 여부를 확인하세요.')
