@@ -78,8 +78,12 @@ const transaction = obj({
   toCurrency: currency.optional(),
   toAmount: amount.optional(),
   decrease: z.boolean().optional(),
+  auctionFingerprint: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
   expenseName: z.string().trim().min(1).max(100).optional(),
-  costLine: obj({ unitPrice: amount, quantity: amount }).optional(),
+  costLine: obj({ unitPrice: amount.optional(), quantity: amount }).optional(),
 })
 const session = obj({
   id,

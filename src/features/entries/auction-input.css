@@ -63,3 +63,85 @@
     display: none;
   }
 }
+
+.auction-line,
+.auction-summary {
+  display: grid;
+  min-width: 0;
+  gap: 0.65rem;
+  padding: 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.auction-summary {
+  background: var(--raised);
+}
+.auction-line img {
+  width: 100%;
+  border-radius: 5px;
+}
+.auction-line label.auction-toggle {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+}
+.auction-toggle input[type='checkbox'] {
+  width: 1.1rem;
+  height: 1.1rem;
+  min-height: 0;
+  accent-color: var(--purple);
+}
+.auction-line .form-grid > * {
+  min-width: 0;
+}
+.auction-line small,
+.auction-summary small {
+  color: var(--muted);
+}
+
+.auction-caption > div {
+  min-width: 0;
+  flex: 1;
+}
+.auction-caption small {
+  display: block;
+}
+.auction-line input,
+.auction-line select,
+.auction-line button {
+  scroll-margin-block: 100px;
+}
+.auction-line .between > strong {
+  font-variant-numeric: tabular-nums;
+}
+
+dialog:has(.auction-summary) {
+  padding-bottom: 0;
+}
+.auction-summary strong {
+  word-break: keep-all;
+  text-wrap: balance;
+}
+.auction-summary strong span {
+  white-space: nowrap;
+}
+form:has(.auction-summary) .entry-actions .primary {
+  flex: 1;
+}
+
+.auction-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.35rem 0.75rem;
+  align-items: end;
+}
+.auction-stack label {
+  min-width: 0;
+  font-size: 0.84rem;
+}
+.auction-stack small {
+  grid-column: 1/-1;
+  font-variant-numeric: tabular-nums;
+}

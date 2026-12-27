@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useMemo, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronDown, Plus, X } from 'lucide-react'
 import { Help } from '../../components/Help'
 import { useBookScope } from '../../components/BookScope'
@@ -27,12 +27,14 @@ import {
 } from './controls'
 import { lineAmount, saveEquipmentCosts, updateCostLine, type CostLine } from './equipmentCosts'
 import { GearTooltip } from './GearTooltip'
+import { AuctionBatchDialog } from './AuctionBatchDialog'
+import { isRecorded, markPurchase, purchaseIndex } from './auctionBatch'
 import { AuctionInput } from './AuctionInput'
 import type { Receipt } from './auctionOcr'
 import './equipment-cost-dialog.css'
 
 export type CostDraft = {
-  receipt?: Receipt
+  receipt?: Receipt[]
   slot?: string
   gear?: Gear
   characterId?: string
@@ -219,7 +221,8 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
   const [itemId, setItemId] = useState(draft.itemId ?? '')
   const item = data.items.find((i) => i.id === itemId)
   const purchase = !itemId
-  const [receipt, setReceipt] = useState(draft.receipt)
+  const [batch, setBatch] = useState(draft.receipt && draft.receipt.length > 1 ? draft.receipt : undefined)
+  const [receipt, setReceipt] = useState(draft.receipt?.[0])
   const [override, setOverride] = useState<AuctionKind>()
   const [quantity, setQuantity] = useState(receipt?.quantity ?? '1')
   const [perUnit, setPerUnit] = useState(false)
@@ -234,7 +237,12 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
   const [date, setDate] = useState(() =>
     receipt ? (receipt.day ? receipt.day + 'T00:00:00' : '') : dateInput(edit?.occurredAt ?? now()),
   )
-  function applyReceipt(result: Receipt) {
+  function applyReceipt(results: Receipt[]) {
+    if (results.length > 1) {
+      setBatch(results)
+      return
+    }
+    const result = results[0]
     setReceipt(result)
     setOverride(undefined)
     setQuantity(result.quantity ?? '1')
@@ -248,14 +256,15 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
     setFee('')
   }
   const [lines, setLines] = useState<Row[]>(() =>
-    source?.costLine
+    source?.costLine?.unitPrice
       ? [
           {
             id: uid(),
             category: source.category,
             currency: source.currency,
             description: source.description,
-            ...source.costLine,
+            quantity: source.costLine.quantity,
+            unitPrice: source.costLine.unitPrice,
           },
         ]
       : [],
@@ -271,6 +280,20 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
       roster[0]?.id ??
       '',
   )
+  const recorded = useMemo(
+    () => (receipt && !batch ? purchaseIndex(data, owner) : new Set<string>()),
+    [receipt, batch, data, owner],
+  )
+  if (batch)
+    return (
+      <AuctionBatchDialog
+        {...props}
+        receipts={batch}
+        roster={roster}
+        initialOwner={owner}
+        locked={!!draft.characterId}
+      />
+    )
   const scanning = purchase && !!receipt
   const suggestion = scanning && !receipt.memo ? auctionSuggestion(name) : undefined
   const guess = scanning
@@ -287,6 +310,23 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
       pricing = auctionPrice(amount, quantity, perUnit)
     } catch (error) {
       priceError = error instanceof Error ? error.message : '금액과 수량을 확인하세요.'
+    }
+  }
+  let duplicate = !!(scanning && receipt.fingerprint && recorded.has(receipt.fingerprint))
+  if (scanning && kind && date && name.trim() && !priceError) {
+    try {
+      const total = equipment ? parseAmount(amount) : pricing?.total
+      if (total)
+        duplicate = isRecorded(
+          recorded,
+          receipt,
+          name,
+          date.slice(0, 10),
+          total,
+          equipment ? '1' : parseAmount(quantity),
+        )
+    } catch {
+      /* The form reports invalid amounts on submit. */
     }
   }
   function append(category: string) {
@@ -324,6 +364,7 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
                 : '비용 추가'
       }
       submitLabel="거래 저장"
+      submitDisabled={duplicate}
       preview={
         (equipment && selectedGear) || (purchase && !receipt) ? (
           <>
@@ -343,32 +384,44 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
         ) : undefined
       }
       apply={(form) => {
+        if (duplicate) throw Error('이미 등록된 구매 내역입니다.')
+        const finish = (next: typeof data) =>
+          scanning ? markPurchase(next, data.transactions.length, receipt) : next
         if (scanning && !kind) throw Error('구매 분류를 선택하세요.')
         if (expense)
-          return saveAuctionExpense(data, form, {
-            kind: expense,
-            characterId: owner,
-            amount,
-            quantity,
-            perUnit,
-            world,
-            fee,
-            memo,
-          })
+          return finish(
+            saveAuctionExpense(data, form, {
+              kind: expense,
+              characterId: owner,
+              amount,
+              quantity,
+              perUnit,
+              world,
+              fee,
+              memo,
+            }),
+          )
         const occurredAt = dateValue(field(form, 'when'), edit?.occurredAt)
         if (edit) return updateCostLine(data, edit, lines[0], occurredAt)
-        return saveEquipmentCosts(data, {
-          occurredAt,
-          characterId: owner,
-          lines: charges,
-          itemId: itemId || undefined,
-          purchase: purchase ? { name, slot, memo, amount, world } : undefined,
-        })
+        return finish(
+          saveEquipmentCosts(data, {
+            occurredAt,
+            characterId: owner,
+            lines: charges,
+            itemId: itemId || undefined,
+            purchase: purchase ? { name, slot, memo, amount, world } : undefined,
+          }),
+        )
       }}
     >
       {purchase && <AuctionInput onRead={applyReceipt} />}
       {purchase && receipt && (
         <div className="wide auction-result">
+          {duplicate && (
+            <strong role="alert" className="negative">
+              이미 등록된 구매 내역입니다. 중복 저장을 막았습니다.
+            </strong>
+          )}
           <img src={receipt.preview} alt="구매 내역 원본" />
           {gear && gear.name !== receipt.name && (
             <small className="negative" role="alert">
@@ -563,14 +616,14 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
           {priceError && <small className="negative">{priceError}</small>}
           {pricing && (
             <strong>
-              단가 {formatAmount(pricing.unitPrice)} 메소 × {formatAmount(parseAmount(quantity))}개 · 총{' '}
-              {formatAmount(pricing.total)} 메소
+              {pricing.unitPrice ? '단가 ' + formatAmount(pricing.unitPrice) + ' 메소 × ' : '묶음 '}
+              {formatAmount(parseAmount(quantity))}개 · 총 {formatAmount(pricing.total)} 메소
             </strong>
           )}
           <small className="muted">
             {receipt?.quantity
-              ? '인식한 수량을 확인하세요.'
-              : '수량을 읽지 못해 1건으로 표시합니다. 묶음 구매라면 수량을 확인하세요.'}{' '}
+              ? (receipt.quantitySource ?? '이름') + '에서 인식한 수량을 확인하세요.'
+              : '수량을 읽지 못해 기본값 1개로 표시합니다. 묶음 구매라면 수량을 확인하세요.'}{' '}
             경매장 구매는 메소로 기록합니다.{' '}
             {world && fee.trim() ? '관세는 별도 MP 지출로 연결됩니다.' : ''}
           </small>

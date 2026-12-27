@@ -29,6 +29,9 @@ export function ExpenseFields({
   const groups = catalog[kind]
   const [group, selectGroup] = useState(Object.keys(groups)[0])
   const [name, setName] = useState(source?.category === kind ? (source.expenseName ?? '') : '')
+  const [byTotal, setByTotal] = useState(
+    source?.category === kind && !!source.costLine && !source.costLine.unitPrice,
+  )
   const [quantity, setQuantity] = useState(
     source?.category === kind ? (source.costLine?.quantity ?? '1') : '1',
   )
@@ -89,7 +92,23 @@ export function ExpenseFields({
         )}
         <small className="muted">지난 이벤트 포함 · 목록에 없는 이름도 그대로 저장됩니다.</small>
       </div>
-      <AmountField label="단가" value={price} onChange={setPrice} steps={currency === 'MESO'} />
+      <label className="wide">
+        금액 기준
+        <select
+          name="priceMode"
+          value={byTotal ? 'total' : 'unit'}
+          onChange={(e) => setByTotal(e.target.value === 'total')}
+        >
+          <option value="unit">단가 (1개당)</option>
+          <option value="total">총액 (수량 전체)</option>
+        </select>
+      </label>
+      <AmountField
+        label={byTotal ? '묶음 총액' : '단가'}
+        value={price}
+        onChange={setPrice}
+        steps={currency === 'MESO'}
+      />
       <label>
         수량
         <input
@@ -111,7 +130,11 @@ export function ExpenseFields({
       <div className="tx-preview" aria-live="polite">
         총 지출{' '}
         <strong>
-          {unit && count ? <Money data={data} currency={currency} value={unit * count} /> : '—'}
+          {unit && count ? (
+            <Money data={data} currency={currency} value={byTotal ? unit : unit * count} />
+          ) : (
+            '—'
+          )}
         </strong>
       </div>
       <small className="wide muted">

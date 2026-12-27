@@ -37,7 +37,7 @@ it('명시된 수량만 분리하고 총액과 단가의 정수 조건을 검사
   expect(splitAuctionName('경험치 4배 쿠폰 (30분)').quantity).toBeUndefined()
   expect(auctionPrice('12만', '3', false)).toEqual({ unitPrice: '40000', total: '120000' })
   expect(auctionPrice('12만', '3', true).total).toBe('360000')
-  expect(() => auctionPrice('100', '3', false)).toThrow(/나누어/)
+  expect(auctionPrice('100', '3', false)).toEqual({ total: '100', unitPrice: undefined })
   expect(() => auctionPrice('1', '0', false)).toThrow(/0보다/)
 })
 it('캐시 코디의 경매장 구매는 메소, 관세는 연결된 MP 거래로 저장한다', () => {

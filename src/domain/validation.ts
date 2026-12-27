@@ -60,10 +60,18 @@ function validateShape(t: Transaction) {
       t.type === 'enhance' || t.expenseName,
       '장비 추가 비용 또는 아이템 지출에만 단가와 수량을 입력할 수 있습니다.',
     )
-    check(
-      BigInt(t.costLine.unitPrice) * BigInt(t.costLine.quantity) === BigInt(t.amount),
-      '단가와 수량을 곱한 값이 거래 금액과 일치하지 않습니다.',
-    )
+    const count = BigInt(t.costLine.quantity)
+    if (t.costLine.unitPrice === undefined) {
+      check(
+        t.expenseName && count > 1n && BigInt(t.amount) % count !== 0n,
+        '묶음 지출의 총액과 수량을 확인하세요.',
+      )
+    } else {
+      check(
+        BigInt(t.costLine.unitPrice) * count === BigInt(t.amount),
+        '단가와 수량을 곱한 값이 거래 금액과 일치하지 않습니다.',
+      )
+    }
   }
   const itemTx = ['purchase', 'sale', 'enhance', 'discard', 'itemTransfer'].includes(t.type)
   check(itemTx === !!t.itemId, '거래의 연결 장비가 올바르지 않습니다.')

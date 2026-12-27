@@ -12,6 +12,18 @@ export function parseAmount(input: string): string {
   if (value.toString().length > 30) throw new Error('30자리 이내의 금액을 입력하세요.')
   return value.toString()
 }
+// Keep the purchase total exact even when a bundle has no integer unit price.
+export function itemPrice(amount: string, quantity: string, perUnit: boolean) {
+  const paid = BigInt(parseAmount(amount))
+  const count = BigInt(parseAmount(quantity))
+  if (!paid || !count) throw Error('금액과 수량은 0보다 커야 합니다.')
+  const total = perUnit ? paid * count : paid
+  return {
+    total: parseAmount(String(total)),
+    unitPrice: total % count === 0n ? String(total / count) : undefined,
+  }
+}
+
 export function formatAmount(value: string | bigint, unit: 'full' | 'compact' = 'full'): string {
   const n = BigInt(value)
   if (unit === 'full' || (n < 10000n && n > -10000n)) return n.toLocaleString('ko-KR')

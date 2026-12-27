@@ -11,7 +11,7 @@ import {
   type Transaction,
   type Currency,
 } from '../../domain/model'
-import { parseAmount } from '../../domain/money'
+import { itemPrice, parseAmount } from '../../domain/money'
 import { aliases } from './expenseCatalog'
 import { matchesSearch } from '../../domain/search'
 import { field, dateInput, dateValue } from './controls'
@@ -124,19 +124,17 @@ export function record(
   const timestamp = now()
   const occurredAt = dateValue(field(form, 'when'), edit?.occurredAt)
   const kind = draft.expenseKind
-  const line = kind
-    ? { unitPrice: parseAmount(draft.amount), quantity: parseAmount(field(form, 'quantity')) }
-    : undefined
-  const amount = line
-    ? parseAmount(String(BigInt(line.unitPrice) * BigInt(line.quantity)))
-    : noAmount(type)
-      ? '0'
-      : parseAmount(draft.amount)
+  const quantity = kind ? parseAmount(field(form, 'quantity')) : '1'
+  const price = kind ? itemPrice(draft.amount, quantity, field(form, 'priceMode') !== 'total') : undefined
+  const amount = price?.total ?? (noAmount(type) ? '0' : parseAmount(draft.amount))
   if (!noAmount(type) && type !== 'purchase' && type !== 'opening' && !BigInt(amount)) {
     throw Error('0보다 큰 금액을 입력하세요.')
   }
   const tx: Transaction = {
     id: edit?.id ?? uid(),
+    ...(edit?.auctionFingerprint && type === edit.type
+      ? { auctionFingerprint: edit.auctionFingerprint }
+      : {}),
     type,
     amount,
     currency,
@@ -148,12 +146,12 @@ export function record(
     createdAt: edit?.createdAt ?? timestamp,
     updatedAt: timestamp,
   }
-  if (line) {
+  if (price) {
     const name = field(form, 'expenseName')
     if (!name || !kind) throw Error('아이템 분류와 이름을 입력하세요.')
     tx.expenseName = name
     tx.category = kind
-    tx.costLine = line
+    tx.costLine = price.unitPrice ? { unitPrice: price.unitPrice, quantity } : { quantity }
   }
   if (field(form, 'relatedId')) tx.relatedId = field(form, 'relatedId')
   if (isMove(type)) tx.toCharacterId = field(form, 'destination')

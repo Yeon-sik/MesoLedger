@@ -113,8 +113,14 @@ export function TransactionAmount({ data, tx }: { data: Data; tx: Transaction })
       <Money data={data} value={tx.amount} currency={tx.currency} />
       {tx.costLine && (
         <small>
-          <Money data={data} value={tx.costLine.unitPrice} currency={tx.currency} /> ×{' '}
-          {formatAmount(tx.costLine.quantity)}
+          {tx.costLine.unitPrice ? (
+            <>
+              <Money data={data} value={tx.costLine.unitPrice} currency={tx.currency} /> ×{' '}
+              {formatAmount(tx.costLine.quantity)}
+            </>
+          ) : (
+            <>묶음 {formatAmount(tx.costLine.quantity)}개</>
+          )}
         </small>
       )}
       {tx.toAmount && (
@@ -218,7 +224,7 @@ export function Transactions(props: PageProps) {
   const { data, quick } = props
   const { accountId, characterId } = useBookScope()
   const [draft, open] = useState<Draft | null>(null)
-  const [receipt, setReceipt] = useState<Receipt>()
+  const [receipt, setReceipt] = useState<Receipt[]>()
   const [filters, set] = useState(initial)
   const [expanded, setExpanded] = useState(false)
   const moreId = useId()

@@ -64,7 +64,7 @@ dialog:has(.cost-lines) .dialog-head {
 form:has(.cost-lines) {
   gap: 12px;
 }
-form:has(.cost-lines) .entry-actions {
+form:has(.cost-lines, .auction-summary) .entry-actions {
   position: sticky;
   bottom: -12px;
   background: var(--surface);

@@ -53,7 +53,7 @@ import './transactions.css'
 
 export function QuickTransaction({ draft, ...props }: EditorProps & { draft?: Draft }) {
   const [next, setNext] = useState({ draft, revision: 0 })
-  const [scan, setScan] = useState<{ receipt: Receipt; characterId: string }>()
+  const [scan, setScan] = useState<{ receipt: Receipt[]; characterId: string }>()
   const { accountId, characterId } = useBookScope()
   const edit = next.draft?.edit
   const owner = edit?.characterId ?? next.draft?.characterId ?? next.draft?.copy?.characterId
@@ -280,7 +280,7 @@ function TransactionEditor({
   draft: Draft
   selectable: Data['characters']
   continued: boolean
-  onScan: (scan: { receipt: Receipt; characterId: string }) => void
+  onScan: (scan: { receipt: Receipt[]; characterId: string }) => void
   continueEntry: (draft: Draft) => void
 }) {
   const { data } = props

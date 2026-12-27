@@ -82,6 +82,7 @@ export function EntryForm({
   close,
   title,
   submitLabel,
+  submitDisabled,
   children,
   preview,
   apply,
@@ -89,6 +90,7 @@ export function EntryForm({
 }: EditorProps & {
   title: string
   submitLabel: string
+  submitDisabled?: boolean
   children: ReactNode
   preview?: ReactNode
   apply: (form: FormData) => Data
@@ -142,7 +144,7 @@ export function EntryForm({
           </p>
         )}
         <div className="actions entry-actions">
-          <button type="submit" className="primary" disabled={pending}>
+          <button type="submit" className="primary" disabled={pending || submitDisabled}>
             {submitLabel}
           </button>
           {onNext && (

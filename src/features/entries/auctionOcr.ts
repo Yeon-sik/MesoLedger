@@ -9,50 +9,83 @@ import { isValid, parseISO } from 'date-fns'
 export type Receipt = {
   name: string
   quantity?: string
+  quantitySource?: '아이콘' | '별도 표기' | '이름'
   slot: string
   memo: string
   amount: string
   day: string
   world: boolean
   preview: string
+  unverified?: boolean
+  fingerprint?: string
 }
 
-// Normalize the complete auction row. The coin and name share a baseline even in a tilted photo.
-function prepare(image: ImageBitmap) {
-  const width = 1040
+const width = 1040
+type Coin = { x: number; y: number }
+
+function splitRows(image: ImageBitmap) {
   const height = Math.round((image.height * width) / image.width)
-  if (height < 52 || height > 155)
-    throw Error('왼쪽 아이콘부터 오른쪽 날짜까지 구매 완료 한 줄을 잘라 주세요.')
+  if (height < 52 || height > 4096)
+    throw Error('아이콘부터 날짜까지 포함해 구매 내역을 잘라 주세요. 긴 목록은 나눠서 올려 주세요.')
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!
   ctx.drawImage(image, 0, 0, width, height)
+  // Find connected horizontal bands in the price column. Row pitch varies with the capture.
+  const strip = ctx.getImageData(440, 0, 110, height).data
+  const coins: Coin[] = []
+  let count = 0,
+    sumX = 0,
+    sumY = 0,
+    last = -1
+  for (let y = 0; y < height + 4; y++) {
+    for (let x = 0; x < 110 && y < height; x++) {
+      const i = (y * 110 + x) * 4
+      if (strip[i] > 175 && strip[i + 1] > 128 && strip[i] - strip[i + 2] > 63) {
+        count++
+        sumX += 440 + x
+        sumY += y
+        last = y
+      }
+    }
+    if (count && y - last >= 4) {
+      const cy = Math.round(sumY / count)
+      if (count >= 40 && cy >= 8 && cy < height - 8 && cy - (coins.at(-1)?.y ?? -60) >= 45)
+        coins.push({ x: Math.round(sumX / count), y: cy })
+      count = sumX = sumY = 0
+    }
+  }
+  if (!coins.length) throw Error('메소 아이콘을 찾지 못했습니다. 아이콘부터 날짜까지 포함해 주세요.')
+  return coins.map(({ x, y }, i) => {
+    const top = Math.max(0, y - 64, Math.floor(((coins[i - 1]?.y ?? y - 128) + y) / 2))
+    const bottom = Math.min(height, y + 64, Math.ceil(((coins[i + 1]?.y ?? y + 128) + y) / 2))
+    const row = document.createElement('canvas')
+    row.width = width
+    row.height = bottom - top
+    row.getContext('2d', { willReadFrequently: true })!.drawImage(canvas, 0, -top)
+    return { canvas: row, cx: x, cy: y - top }
+  })
+}
+
+// The coin and name share a baseline even in a tilted photo.
+function prepare({ canvas, cx, cy }: ReturnType<typeof splitRows>[number]) {
+  const height = canvas.height
+  const ctx = canvas.getContext('2d')!
   const pixels = ctx.getImageData(0, 0, width, height).data
   function sample(x: number, y: number) {
     return (Math.round(y) * width + x) * 4
   }
-  let gold = 0,
-    coinX = 0,
-    coinY = 0
-  for (let y = 8; y < Math.min(height, 110); y++) {
-    for (let x = 440; x < 550; x++) {
-      const i = sample(x, y)
-      if (pixels[i] > 175 && pixels[i + 1] > 128 && pixels[i] - pixels[i + 2] > 63) {
-        gold++
-        coinX += x
-        coinY += y
-      }
-    }
-  }
-  if (gold < 40) throw Error('메소 아이콘을 찾지 못했습니다. 구매 완료 한 줄 전체를 선택하세요.')
-  const cx = Math.round(coinX / gold),
-    cy = Math.round(coinY / gold)
+  // A second line containing the stack size must not tilt the price/date crops.
+  let centerInk = 0
+  for (let x = 80; x < 230; x++)
+    for (let y = cy - 4; y <= cy + 4; y++) if (pixels[sample(x, y) + 1] < 122) centerInk++
+  const radius = centerInk > 55 ? 13 : 35
   let ink = 0,
     sx = 0,
     sy = 0
   for (let x = 80; x < 230; x++)
-    for (let y = Math.max(0, cy - 35); y < Math.min(height, cy + 35); y++) {
+    for (let y = Math.max(0, cy - radius); y < Math.min(height, cy + radius); y++) {
       if (pixels[sample(x, y) + 1] < 122) {
         ink++
         sx += x
@@ -119,7 +152,20 @@ function prepare(image: ImageBitmap) {
     out.putImageData(data, 0, 0)
     return piece
   }
+  function darkInk(left: number, right: number, top: number, bottom: number) {
+    let n = 0
+    for (let x = left; x < right; x++)
+      for (let y = top; y < bottom; y++) {
+        if (pixels[sample(x, mid(x) + y) + 1] < 110) n++
+      }
+    return n
+  }
+  // Only look for extra text in otherwise empty areas. Ignore the price and date columns.
+  const details = darkInk(80, 420, 18, 35) > 28 ? crop(75, 13, 355, 26) : null
+  const icon = darkInk(4, 70, 11, 33) > 45 ? crop(4, 10, 64, 26, true) : null
   return {
+    details,
+    icon,
     world,
     preview: canvas.toDataURL('image/png'),
     name: crop(74, -20, (badge ? badge - 5 : cx - 15) - 74, 40),
@@ -130,12 +176,16 @@ function prepare(image: ImageBitmap) {
   }
 }
 
-export async function readAuction(file: File, signal: AbortSignal): Promise<Receipt> {
+export async function readAuction(
+  file: File,
+  signal: AbortSignal,
+  progress: (current: number, total: number) => void,
+): Promise<Receipt[]> {
   if (file.size > 12 * 1024 * 1024) throw Error('12MB 이하의 구매 내역 이미지를 선택하세요.')
   const image = await createImageBitmap(file)
-  const row = (() => {
+  const rows = (() => {
     try {
-      return prepare(image)
+      return splitRows(image)
     } finally {
       image.close()
     }
@@ -149,18 +199,55 @@ export async function readAuction(file: File, signal: AbortSignal): Promise<Rece
     cacheMethod: 'none',
   })
   try {
-    await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_LINE })
+    const results: Receipt[] = []
+    for (const [index, part] of rows.entries()) {
+      signal.throwIfAborted()
+      progress(index + 1, rows.length)
+      const row = prepare(part)
+      const receipt = await recognize(row)
+      if (!receipt && rows.length === 1)
+        throw Error('구매 완료 문구를 확인할 수 없습니다. 선명한 구매 내역을 선택하세요.')
+      if (!receipt) {
+        results.push({
+          unverified: true,
+          preview: row.preview,
+          name: '',
+          slot: '',
+          memo: '',
+          amount: '',
+          day: '',
+          world: false,
+        })
+        continue
+      }
+      // Persist only a digest, so rescanning an identical row still works after manual corrections.
+      if (globalThis.crypto?.subtle) {
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(row.preview))
+        receipt.fingerprint = Array.from(new Uint8Array(digest), (n) =>
+          n.toString(16).padStart(2, '0'),
+        ).join('')
+      }
+      results.push(receipt)
+    }
+    return results
+  } finally {
+    await worker.terminate()
+  }
+
+  async function recognize(row: ReturnType<typeof prepare>): Promise<Receipt | undefined> {
+    await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_LINE, tessedit_char_whitelist: '' })
     async function read(c: HTMLCanvasElement) {
       signal.throwIfAborted()
       return (await worker.recognize(c)).data.text.trim()
     }
     const status = await read(row.status)
-    if (!/구매완료/.test(status.replace(/\s/g, '')))
-      throw Error('구매 완료 문구를 읽지 못했습니다. 구매 한 줄을 선명하게 잘라 주세요.')
+    if (!/구매완료/.test(status.replace(/\s/g, ''))) return
     const rawName = await read(row.name)
     const base = rawName.replace(/\s*\(\+\d+\)\s*$/, '')
     const scroll = rawName.slice(base.length).trim()
-    const { name, quantity } = splitAuctionName(base)
+    const { name, quantity: inline } = splitAuctionName(base)
+    let quantity = inline
+    let quantitySource: Receipt['quantitySource'] = quantity ? '이름' : undefined
     const price = (await read(row.price)).replace(/\s|,/g, '')
     const date = (await read(row.date)).replace(/\s/g, '').replace(/[./]/g, '-')
     const day = /^20\d\d-\d\d-\d\d$/.test(date) && isValid(parseISO(date)) ? date : ''
@@ -169,6 +256,24 @@ export async function readAuction(file: File, signal: AbortSignal): Promise<Rece
       amount = formatAmount(parseAmount(price))
     } catch {
       /* Leave uncertain amounts for review. */
+    }
+    if (!quantity && row.details && !scroll && !row.stars) {
+      const details = (await read(row.details)).normalize('NFKC').trim()
+      const parsed = splitAuctionName('품목 ' + details)
+      if (parsed.name === '품목' && parsed.quantity) {
+        quantity = parsed.quantity
+        quantitySource = '별도 표기'
+      }
+    }
+    if (!quantity && row.icon && !scroll && !row.stars) {
+      signal.throwIfAborted()
+      await worker.setParameters({ tessedit_char_whitelist: '0123456789,' })
+      const { data } = await worker.recognize(row.icon)
+      const text = data.text.trim()
+      if (data.confidence >= 75 && /^(?:[1-9]\d{0,5}|[1-9]\d{0,2},\d{3})$/.test(text)) {
+        quantity = text.replace(',', '')
+        quantitySource = '아이콘'
+      }
     }
     let stars = ''
     if (row.stars) {
@@ -179,6 +284,7 @@ export async function readAuction(file: File, signal: AbortSignal): Promise<Rece
     return {
       name,
       quantity,
+      quantitySource,
       slot: slotFor(name),
       memo: [scroll, stars].filter(Boolean).join(' · '),
       amount,
@@ -186,7 +292,5 @@ export async function readAuction(file: File, signal: AbortSignal): Promise<Rece
       world: row.world,
       preview: row.preview,
     }
-  } finally {
-    await worker.terminate()
   }
 }

@@ -39,7 +39,9 @@ export function auctionSuggestion(name: string) {
 
 export function splitAuctionName(raw: string) {
   const text = raw.normalize('NFKC').trim()
-  const match = text.match(/(?:\s*[x×X]\s*([\d,]+)|\s*\(\s*([\d,]+)\s*개?\s*\)|\s+([\d,]+)\s*개)$/)
+  const match = text.match(
+    /(?:\s*(?:\*\s*<|[x×X✕*]|수량\s*[:：]?)\s*([\d,]+)\s*개?|\s*[\[(]\s*[x×X]?\s*([\d,]+)\s*개?\s*[\])]|\s*([\d,]+)\s*개)$/,
+  )
   const count = match?.[1] ?? match?.[2] ?? match?.[3]
   if (match && count && /^(?:[1-9]\d*|[1-9]\d{0,2}(?:,\d{3})+)$/.test(count) && match.index) {
     return { name: text.slice(0, match.index).trim(), quantity: count.replaceAll(',', '') }
@@ -130,15 +132,7 @@ export function classifyAuction(
     return '장비'
 }
 
-export function auctionPrice(amount: string, quantity: string, perUnit: boolean) {
-  const paid = BigInt(parseAmount(amount)),
-    count = BigInt(parseAmount(quantity))
-  if (!paid || !count) throw Error('금액과 수량은 0보다 커야 합니다.')
-  if (!perUnit && paid % count)
-    throw Error('총액이 수량으로 나누어지지 않습니다. 금액과 수량을 확인하거나 묶음 1건으로 기록하세요.')
-  const unitPrice = perUnit ? paid : paid / count
-  return { unitPrice: String(unitPrice), total: parseAmount(String(unitPrice * count)) }
-}
+export { itemPrice as auctionPrice } from '../../domain/money'
 
 export function saveAuctionExpense(
   data: Data,
@@ -163,12 +157,11 @@ export function saveAuctionExpense(
     memo: string
   },
 ) {
-  const { unitPrice } = auctionPrice(amount, quantity, perUnit)
   const draft = {
     type: 'expense' as const,
     characterId,
     expenseKind: kind,
-    amount: unitPrice,
+    amount,
     fee: '0',
     toAmount: '',
   }
@@ -176,6 +169,7 @@ export function saveAuctionExpense(
   fields.set('when', String(form.get('when') ?? ''))
   fields.set('expenseName', String(form.get('expenseName') ?? ''))
   fields.set('quantity', quantity)
+  if (!perUnit) fields.set('priceMode', 'total')
   fields.set(
     'description',
     [world ? '월드통합 구매' : '경매장 구매', memo.trim()].filter(Boolean).join(' · '),
