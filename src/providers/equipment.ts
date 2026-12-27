@@ -100,23 +100,6 @@ export function optionText(field: string, value = '') {
     .join(' · ')
 }
 
-export async function requestNexon(
-  body: { name: string; dates: string[]; profileOnly?: true; equipmentWindow?: true },
-  signal: AbortSignal,
-): Promise<unknown> {
-  const response = await fetch('http://127.0.0.1:4397/equipment', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    credentials: 'omit',
-    redirect: 'error',
-    signal: AbortSignal.any([signal, AbortSignal.timeout(body.profileOnly ? 20000 : 90000)]),
-  })
-  const json = await response.json()
-  if (!response.ok) throw Error(typeof json?.error === 'string' ? json.error : '조회할 수 없습니다.')
-  return json
-}
-
 export function koreaDate(daysAgo: number) {
   return new Date(Date.now() + 9 * 3600000 - daysAgo * 86400000).toISOString().slice(0, 10)
 }

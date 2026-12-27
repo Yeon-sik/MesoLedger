@@ -446,6 +446,14 @@ dialog::backdrop {
   background: #040314ba;
   backdrop-filter: blur(4px);
 }
+.lookup-challenge[open] {
+  width: min(360px, 94vw);
+  padding-block: 24px;
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  text-align: center;
+}
 html:has(dialog[open]) {
   overflow: hidden;
 }

@@ -3,7 +3,9 @@ import { ChevronRight, Plus, RefreshCw, Search, UserRoundPlus } from 'lucide-rea
 import { Help } from '../../components/Help'
 import { useBookScope } from '../../components/BookScope'
 import type { Character } from '../../domain/model'
-import { requestNexon, resultSchema, type Gear, type NexonProfile } from '../../providers/equipment'
+import { resultSchema, type Gear, type NexonProfile } from '../../providers/equipment'
+import { requestNexon } from '../../providers/nexon'
+import { publicRelay } from '../../providers/nexonConfig'
 import { avatarSource, boardSlots, groupEquipment } from '../../providers/equipmentWindow'
 import { Modal } from '../../components/shared'
 import { EquippedImage, GearTooltip } from './GearTooltip'
@@ -65,7 +67,8 @@ export function EquipmentWindow({ character, roster, demo, register, addCharacte
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [error, setError] = useState('')
   const [imageError, setImageError] = useState('')
-  const name = demo ? '' : (character?.name ?? preview)
+  const needsLookup = !!publicRelay && !!character && !demo && !refresh
+  const name = demo || needsLookup ? '' : (character?.name ?? preview)
   const world = character?.world
   const ownerId = character?.id
   const busy = !!name && !snapshot && !error
@@ -78,20 +81,19 @@ export function EquipmentWindow({ character, roster, demo, register, addCharacte
     const cancel = new AbortController()
     async function load() {
       try {
-        const json = await requestNexon({ name, dates: [], equipmentWindow: true }, cancel.signal)
+        const data = await requestNexon({ name, dates: [], equipmentWindow: true }, cancel.signal)
         if (cancel.signal.aborted) return
-        const parsed = resultSchema.safeParse(json)
-        if (!parsed.success || !parsed.data.frames[0].items || parsed.data.frames[0].day !== '')
-          throw Error('장비 정보를 확인할 수 없습니다. 연결 프로그램을 업데이트하세요.')
-        const { profile } = parsed.data
+        if (!data.frames[0].items || data.frames[0].day !== '')
+          throw Error('장비 정보를 확인할 수 없습니다. 잠시 후 다시 조회하세요.')
+        const { profile } = data
         if (profile.name.toLowerCase() !== name.toLowerCase() || (world && profile.world !== world))
           throw Error('장부의 닉네임·월드와 조회 결과가 다릅니다. 캐릭터 정보를 확인하세요.')
         setSnapshot({
-          ...parsed.data,
+          ...data,
           time: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }),
         })
         if (ownerId) {
-          const { frames, cash, android } = parsed.data
+          const { frames, cash, android } = data
           onEquipment([
             ...(frames[0].items ?? []),
             ...(cash ?? []),
@@ -234,12 +236,19 @@ export function EquipmentWindow({ character, roster, demo, register, addCharacte
           <div className="row">
             <h2>{picker ? '캐릭터 선택' : cashMode ? '치장 장비' : '착용 장비'}</h2>
             <Help label="착용 장비">
-              캐릭터를 선택하면 PC 연결 프로그램이 닉네임으로 현재 장비와 치장을 불러옵니다. 새로고침하면
-              다시 조회합니다. 장비 등록을 누르고 구매를 저장해야 장부에 기록됩니다. 연결 명령은 npm run
-              nexon입니다.
+              {publicRelay
+                ? '장비 조회를 누르면 닉네임을 메소장부 조회 서버를 통해 넥슨에 보내 장비와 치장을 불러옵니다. 새로고침해도 최근 조회 결과가 표시될 수 있습니다. '
+                : '캐릭터를 선택하면 PC 연결 프로그램이 닉네임으로 현재 장비와 치장을 불러옵니다. 연결 명령은 npm run nexon입니다. '}
+              장비 등록을 누르고 구매를 저장해야 장부에 기록됩니다.
             </Help>
           </div>
-          {character && !demo && (
+          {needsLookup && (
+            <button type="button" onClick={reload}>
+              <Search />
+              장비 조회
+            </button>
+          )}
+          {character && !demo && !needsLookup && (
             <button
               className="icon"
               type="button"

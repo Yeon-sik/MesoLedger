@@ -21,6 +21,7 @@ import { useBookScope } from '../../components/BookScope'
 import type { PageProps } from '../../components/shared'
 import type { Character, GameAccount } from '../../domain/model'
 import type { NexonProfile } from '../../providers/equipment'
+import { publicRelay } from '../../providers/nexonConfig'
 import { AccountField, ProfileFields } from './CharacterFields'
 import { Chart } from '../insights/Chart'
 import { duration } from '../insights/math'
@@ -356,8 +357,10 @@ export function Characters(props: PageProps) {
               장착 장비 조회
             </h3>
             <Help label="장착 장비 조회">
-              예시 비교는 키 없이 볼 수 있습니다. 실제 캐릭터는 넥슨 Open API와 PC 연결이 필요합니다. 조회로
-              장부 기록이 바뀌지 않습니다.
+              {publicRelay
+                ? '닉네임으로 현재 장비와 과거 장비를 비교합니다. '
+                : '예시 비교는 키 없이 볼 수 있습니다. 실제 캐릭터는 넥슨 Open API와 PC 연결이 필요합니다. '}
+              조회로 장부 기록이 바뀌지 않습니다.
             </Help>
           </div>
           <div className="actions">

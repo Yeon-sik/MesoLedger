@@ -1,8 +1,13 @@
 import { readdirSync, readFileSync, existsSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { authorizedPublisher } from '../src/providers/ads.ts'
-import { join, relative } from 'node:path'
+import { relayConfig } from '../src/providers/nexonConfig.ts'
+import { loadEnv } from 'vite'
+import { join, relative, sep } from 'node:path'
 const root = 'dist'
+const env = loadEnv('production', process.cwd(), 'PUBLIC_')
+const relay = relayConfig(env.PUBLIC_NEXON_RELAY_URL, env.PUBLIC_TURNSTILE_SITE_KEY)
+const endpoint = relay?.endpoint ?? 'http://127.0.0.1:4397/equipment'
 const publisher = authorizedPublisher(
   {
     enabled: process.env.ADS_ENABLED === 'true',
@@ -32,12 +37,15 @@ for (const file of files.filter((f) => /\.(?:m?js|html|css)$/i.test(f))) {
   )
     throw Error('잠재적 비밀키 발견 ' + file)
   if (file.endsWith('.html')) {
+    const app = relative(root, file).startsWith('app' + sep)
+    const connect = app ? ' ' + endpoint : ''
+    const challenge = app && relay?.turnstile ? ' https://challenges.cloudflare.com' : ''
     const hashes = [...text.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map(
       ([, script]) =>
         "'sha256-" + createHash('sha256').update(script.replace(/\r\n?/g, '\n')).digest('base64') + "'",
     )
     const policy =
-      "default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; connect-src 'self' http://127.0.0.1:4397/equipment; img-src 'self' data: https://open.api.nexon.com/static/maplestory/item/icon/ https://open.api.nexon.com/static/maplestory/character/look/; style-src 'self' 'unsafe-inline'; script-src 'self' " +
+      `default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; connect-src 'self'${connect}; img-src 'self' data: https://open.api.nexon.com/static/maplestory/item/icon/ https://open.api.nexon.com/static/maplestory/character/look/; style-src 'self' 'unsafe-inline'; frame-src 'self'${challenge}; script-src 'self'${challenge} ` +
       hashes.join(' ')
     writeFileSync(
       file,

@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ChevronDown, History, Search, Shield, UserRoundPlus } from 'lucide-react'
-import { z } from 'zod'
+import type { z } from 'zod'
 import { Help } from '../../components/Help'
 import { Modal } from '../../components/shared'
 import {
   changes,
   koreaDate,
   optionText,
-  requestNexon,
   resultSchema,
   type Gear,
   type NexonProfile,
 } from '../../providers/equipment'
+import { requestNexon } from '../../providers/nexon'
+import { publicRelay } from '../../providers/nexonConfig'
 import { GearIcon, IconSource } from './GearArt'
 import './nexon-equipment.css'
 
@@ -288,8 +289,8 @@ export function NexonEquipment({
     fail('')
     setResult(undefined)
     try {
-      const json = await requestNexon({ name: name.trim(), dates }, cancel.signal)
-      const parsed = resultSchema.parse(json)
+      const parsed = await requestNexon({ name: name.trim(), dates }, cancel.signal)
+      if (cancel.signal.aborted) return
       for (const f of parsed.frames) if (f.items) changes([], f.items)
       const fetchedAt = new Intl.DateTimeFormat('sv-SE', {
         timeZone: 'Asia/Seoul',
@@ -303,11 +304,11 @@ export function NexonEquipment({
     } catch (e) {
       if (!cancel.signal.aborted)
         fail(
-          e instanceof z.ZodError
-            ? '장비 응답 형식을 확인하세요.'
-            : e instanceof TypeError
-              ? '연결 프로그램을 찾지 못했습니다. 처음 연결하는 방법을 확인하세요.'
-              : (e as Error).message,
+          e instanceof TypeError && !publicRelay
+            ? '연결 프로그램을 찾지 못했습니다. 처음 연결하는 방법을 확인하세요.'
+            : e instanceof Error && e.name === 'Error'
+              ? e.message
+              : '넥슨 연결을 확인하고 다시 조회하세요.',
         )
     } finally {
       controller.current = null
@@ -388,21 +389,28 @@ export function NexonEquipment({
             )}
             <div className="between ml-gear-assist">
               <details>
-                <summary>처음 연결하는 방법</summary>
-                <p>
-                  메소장부 폴더의 <code>.env.local</code>에 발급받은 <code>NEXON_API_KEY</code>를 설정하고
-                  같은 PC에서 <code>npm run nexon</code>을 실행하세요. 종료는 Ctrl+C입니다.
-                </p>
+                <summary>{publicRelay ? '장비 조회 안내' : '처음 연결하는 방법'}</summary>
+                {publicRelay ? (
+                  <p>
+                    개인 API 키 없이 조회할 수 있습니다. 이용량이 많으면 보안 확인이 표시되거나 조회가 잠시
+                    제한될 수 있습니다. 장부 입력과 저장은 계속 사용할 수 있습니다.
+                  </p>
+                ) : (
+                  <p>
+                    메소장부 폴더의 <code>.env.local</code>에 발급받은 <code>NEXON_API_KEY</code>를 설정하고
+                    같은 PC에서 <code>npm run nexon</code>을 실행하세요. 종료는 Ctrl+C입니다.
+                  </p>
+                )}
                 <a href="https://openapi.nexon.com/ko/game/maplestory/" target="_blank" rel="noreferrer">
                   넥슨 Open API ↗
                 </a>
               </details>
               <div className="row">
-                <small>PC 연결 필요 · 조회 전용</small>
+                <small>{publicRelay ? '넥슨 Open API' : 'PC 연결 필요'} · 조회 전용</small>
                 <Help label="넥슨 조회 안내">
-                  조회할 때만 이 PC의 연결 프로그램을 통해 넥슨에 닉네임과 날짜를 보냅니다. 결과는 창을
-                  닫으면 사라지며 장비 내역은 저장되지 않습니다. 캐시 장비는 제외하며 최신 반영에 약 15분이
-                  걸릴 수 있습니다. 전일 정보는 한국 시간 오전 2시 이후 확인하세요.
+                  조회할 때만 {publicRelay ? '메소장부 조회 서버를' : '이 PC의 연결 프로그램을'} 통해 넥슨에
+                  닉네임과 날짜를 보냅니다. 조회 결과는 장부에 자동 저장되지 않습니다. 캐시 장비는 제외하며
+                  최신 반영에 약 15분이 걸릴 수 있습니다. 전일 정보는 한국 시간 오전 2시 이후 확인하세요.
                 </Help>
               </div>
             </div>

@@ -18,6 +18,7 @@ jobs:
     timeout-minutes: 15
     env:
       ASTRO_TELEMETRY_DISABLED: "1"
+      WRANGLER_SEND_METRICS: "false"
       ADS_ENABLED: "false"
       SITE_URL: ${{ vars.SITE_URL || format('https://{0}.github.io', github.repository_owner) }}
       BASE_PATH: ${{ vars.BASE_PATH || format('/{0}/', github.event.repository.name) }}
@@ -37,9 +38,23 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run test
+      - run: npm run test:relay
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - name: Test the public relay with mocked Nexon and Turnstile
+        env:
+          PUBLIC_NEXON_RELAY_URL: https://mesoledger-nexon.test.workers.dev/equipment
+          PUBLIC_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+        run: |
+          npm run build
+          npm run test:e2e -- tests/e2e/hosted.spec.ts
+      - name: Build the release with public settings only
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAGES_DISABLED != 'true'
+        env:
+          PUBLIC_NEXON_RELAY_URL: ${{ vars.PUBLIC_NEXON_RELAY_URL }}
+          PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.PUBLIC_TURNSTILE_SITE_KEY }}
+        run: npm run build
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
