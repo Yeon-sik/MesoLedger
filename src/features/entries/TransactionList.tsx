@@ -107,6 +107,7 @@ export function EntryActions({
 
 export function TransactionAmount({ data, tx }: { data: Data; tx: Transaction }) {
   if (tx.type === 'itemTransfer' || tx.type === 'discard') return <>—</>
+  if (tx.enhanceFingerprint && tx.amount === '0') return <>사용 기록만</>
   return (
     <>
       {tx.type === 'adjustment' && (tx.decrease ? '−' : '+')}

@@ -30,6 +30,7 @@ const id = z.uuid()
 const name = z.string().trim().min(1).max(40)
 const memo = z.string().max(1000)
 const category = z.string().trim().max(50)
+const fingerprint = z.string().regex(/^[a-f0-9]{64}$/)
 const amount = z.string().regex(/^(0|[1-9]\d{0,29})$/, '금액은 30자리 이내 정수로 입력하세요.')
 const date = z.iso
   .datetime()
@@ -78,10 +79,8 @@ const transaction = obj({
   toCurrency: currency.optional(),
   toAmount: amount.optional(),
   decrease: z.boolean().optional(),
-  auctionFingerprint: z
-    .string()
-    .regex(/^[a-f0-9]{64}$/)
-    .optional(),
+  auctionFingerprint: fingerprint.optional(),
+  enhanceFingerprint: fingerprint.optional(),
   expenseName: z.string().trim().min(1).max(100).optional(),
   costLine: obj({ unitPrice: amount.optional(), quantity: amount }).optional(),
 })

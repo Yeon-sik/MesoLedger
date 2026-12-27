@@ -35,8 +35,18 @@ function check(condition: unknown, message: string): asserts condition {
 
 function validateShape(t: Transaction) {
   check(currencies[t.type].includes(t.currency), '거래 유형에 맞는 통화를 선택하세요.')
+  if (t.enhanceFingerprint)
+    check(
+      t.type === 'enhance' && t.costLine && !t.auctionFingerprint,
+      '강화 이력은 단가와 수량이 있는 장비 강화 거래에만 연결할 수 있습니다.',
+    )
   if (t.type === 'discard' || t.type === 'itemTransfer') {
     check(t.amount === '0', '장비 이전·폐기 금액은 0이어야 합니다.')
+  } else if (t.enhanceFingerprint && t.amount === '0') {
+    check(
+      t.currency === 'MESO' && t.costLine?.quantity === '1' && t.costLine.unitPrice === '0',
+      '금액이 없는 강화 이력은 메소 단가 0, 수량 1로만 기록할 수 있습니다.',
+    )
   } else if (t.type !== 'opening' && t.type !== 'purchase') {
     check(BigInt(t.amount) > 0n, '거래 금액은 0보다 커야 합니다.')
   }
@@ -95,9 +105,14 @@ function validateTransactions(data: Data) {
   const purchased = new Map<string, number>()
   const closed = new Map<string, number>()
   const openings = new Set<string>()
-  const signatures = new Set<string>()
+  const signatures = new Map<string, boolean>()
+  const enhancements = new Set<string>()
   for (const t of data.transactions) {
     validateShape(t)
+    if (t.enhanceFingerprint) {
+      check(!enhancements.has(t.enhanceFingerprint), '이미 등록된 강화 이력입니다.')
+      enhancements.add(t.enhanceFingerprint)
+    }
     check(
       characters.get(t.characterId)?.accountId === t.accountId,
       '거래의 계정과 캐릭터가 일치하지 않습니다.',
@@ -144,11 +159,13 @@ function validateTransactions(data: Data) {
       t.costLine?.unitPrice,
       t.costLine?.quantity,
     ])
+    // Different source IDs can represent two real attempts within one second.
+    // Keep the ordinary duplicate check whenever either transaction was entered by hand.
     check(
-      !signatures.has(key),
+      !signatures.has(key) || (signatures.get(key) && t.enhanceFingerprint),
       '같은 시각에 동일한 거래가 이미 있습니다. 발생 일시 또는 설명을 확인하세요.',
     )
-    signatures.add(key)
+    signatures.set(key, !!t.enhanceFingerprint)
   }
   check(items.size === purchased.size, '취득 거래가 없는 장비가 있습니다.')
   for (const v of data.valuations) {

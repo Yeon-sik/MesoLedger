@@ -11,17 +11,34 @@ export function ExpenseBreakdown({ asset, data }: { asset: Asset; data: Data }) 
     MP: new Map(),
     KRW: new Map(),
   }
+  const usage = new Map<string, number>()
+  let unpriced = 0
   for (const event of asset.history) {
     if (!('type' in event) || event.type !== 'enhance') continue
-    const categories = expenses[event.currency]
     const category = event.category.trim() || '기타 강화'
+    if (event.enhanceFingerprint && event.amount === '0') {
+      unpriced++
+      usage.set(category, (usage.get(category) ?? 0) + 1)
+      continue
+    }
+    const categories = expenses[event.currency]
     categories.set(category, (categories.get(category) ?? 0n) + BigInt(event.amount))
   }
   const used = (Object.keys(expenses) as Currency[]).filter((currency) => expenses[currency].size)
-  if (!used.length) return null
+  if (!used.length && !unpriced) return null
 
   return (
     <section className="gear-expenses" aria-label="항목별 추가 비용">
+      {unpriced > 0 && (
+        <div role="group" aria-label="금액 미입력 사용 기록">
+          <strong>사용 기록만 {unpriced}건</strong>
+          {Array.from(usage, ([category, count]) => (
+            <div className="muted" key={category}>
+              {category} · {count}건
+            </div>
+          ))}
+        </div>
+      )}
       {used.map((currency) => {
         const rows = Array.from(expenses[currency])
         const total = rows.reduce((sum, [, amount]) => sum + amount, 0n)
