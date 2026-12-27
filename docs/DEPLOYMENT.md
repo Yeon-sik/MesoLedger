@@ -24,6 +24,24 @@ npm.cmd run preview
 
 정적 빌드는 12개 공개 주소와 8개 개인 화면을 생성합니다. 각 앱 주소는 `index.html`을 가지므로 별도 SPA 리라이트가 필요 없습니다. 검색용 사이트맵에는 공개 페이지만 포함합니다. 프로젝트 경로의 robots.txt는 호스트 루트의 크롤링 정책을 바꾸지 못합니다. 개인 페이지마다 noindex를 별도로 선언합니다.
 
+## 넥슨 공개 조회
+
+기본 대상은 `Yeon-sik/MesoLedger`와 `yeon-sik.github.io`다. GitHub Pages에는 중계 URL과 Turnstile의 **공개 사이트 키**만 전달한다. 넥슨 키와 Turnstile 비밀키는 [Worker Secrets](https://developers.cloudflare.com/workers/configuration/secrets/)로 관리한다. `.env.local`의 개발 키는 로컬 전용이다. 키를 명령행 인수, 대화, 빌드 변수, Git에 넣지 않는다.
+
+1. [넥슨 애플리케이션 등록](https://openapi.nexon.com/ko/my-application/create-app/)에서 메이플스토리 서비스 단계 키를 발급한다. [넥슨 안내](https://openapi.nexon.com/ko/guide/prepare-in-advance/)에 따라 개발 단계에서 서비스 단계로 바꾸려면 새 키가 필요하다.
+2. Node 24, `npm ci`, GitHub CLI 로그인을 준비한다. `npx wrangler login --scopes account:read user:read workers:write workers_scripts:write challenge-widgets.write`로 Workers Free 계정에 로그인한다. 이 스크립트는 계정이 하나인 경우에 실행한다.
+3. `npm run test:relay`로 로컬 통합 테스트를 실행한다. 이어서 `npm run relay:setup`으로 Worker, SQLite Durable Object, 관리형 Turnstile 위젯을 준비한다. 최초 실행 시 키가 없으면 `/health`가 503을 반환한다. 코드 변경 후 재배포에도 같은 명령을 사용한다. GitHub Actions는 Worker를 배포하지 않는다.
+4. `npm run relay:setup -- --key`를 실행하고 Wrangler의 숨김 입력란에 **서비스 키**를 붙여 넣는다. 이미 Worker의 `NEXON_API_KEY` Secret을 등록했다면 `npm run relay:setup -- --activate`를 사용한다. 실시간 프로필 조회가 성공할 때만 GitHub Actions의 `PUBLIC_NEXON_RELAY_URL`과 `PUBLIC_TURNSTILE_SITE_KEY`를 설정한다.
+5. main 병합 또는 `gh workflow run pages.yml --ref main`으로 사이트를 다시 빌드한다. 공개 빌드에서는 브라우저가 개인 PC로 연결을 시도하지 않는다. PC 연결 모드로 복구하려면 두 공개 변수를 모두 삭제하고 다시 빌드한다. 키 유출이 의심되면 넥슨에서 해당 키를 폐기한 뒤 새 키를 등록한다.
+
+### 제한과 장애 대응
+
+- 출처는 `https://yeon-sik.github.io`로 고정한다. 같은 호스트의 다른 프로젝트도 출처를 공유한다. CORS는 인증 수단이 아니므로 POST 본문을 1 KiB 이내로 제한하고 지정한 이름·날짜·조회 모드만 받는다. 요청자가 넥슨 URL이나 헤더를 선택할 수 없다.
+- [위치별 호출 제한](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)을 먼저 적용한다. 단일 Durable Object에서 IP 해시별로 분당 20건, 시간당 120건까지 요청을 허용한다. 분당 6번째, 시간당 31번째 또는 전체 분당 100번째부터 [Turnstile 검증](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/)을 요구한다. 보안 확인을 위한 재시도도 요청에 포함된다. IP 기록과 캐시는 메모리에만 있어 인스턴스가 재시작하면 초기화된다.
+- 브라우저는 같은 조회 결과를 60초간 재사용한다. 중계는 동시 호출을 합치고 식별자·기본 정보 10분, 현재 장비 3분, 날짜별 장비 24시간까지 재사용한다. 장부 금액과 메모, OCR 이미지는 전송하지 않는다.
+- SQLite에는 직전 1초의 요청 시각과 날짜별 집계만 한 행에 기록한다. 캐시를 제외한 실제 넥슨 호출을 직전 1초 20회, 한국 시간과 UTC 각각 하루 50,000회로 제한한다. 차단 시 429와 대기 시간을 전달한다. 저장소 오류나 비밀키 누락 시 임의로 넥슨에 직접 연결하지 않는다.
+- [Workers Free](https://developers.cloudflare.com/workers/platform/limits/)는 계정 합산 하루 100,000개 요청이고, [Durable Objects Free](https://developers.cloudflare.com/durable-objects/platform/pricing/)에도 별도 요청·실행 시간·SQLite 한도가 있다. 사전 요청과 차단된 요청도 Worker 실행량을 사용한다. 여러 IP를 동원한 공격이나 다른 서비스 사용으로 무료 한도가 먼저 소진될 수 있다. 이때 장부는 그대로 유지하고 조회만 중단한다.
+
 ## GitHub Pages
 
 1. 새 저장소를 만들거나 기존 원격을 확인합니다. 소유자와 저장소가 바뀌면 문의 페이지의 GitHub 이슈 링크도 변경하세요.

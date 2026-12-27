@@ -30,6 +30,7 @@ npm ci
 npm run lint
 npm run typecheck
 npm run test
+npm run test:relay
 npm run build
 npm run test:e2e
 npm audit
@@ -43,6 +44,7 @@ Playwright는 Windows에서 설치된 Chrome을 사용합니다. Linux와 macOS�
 - Dexie와 IndexedDB, Zod, date-fns, 정수 연산용 BigInt
 - Vitest, fake-indexeddb, Playwright, ESLint, Prettier, GitHub Actions
 - GitHub Pages 시험 배포는 Settings → Pages → GitHub Actions를 선택하고 검증된 변경을 main에 반영합니다. 워크플로가 프로젝트 경로를 설정합니다.
+- 선택 기능인 [넥슨 공개 조회](docs/NEXON.md)는 Cloudflare Workers Free에서 운영합니다. 서비스 키는 Worker의 Secret에만 등록합니다.
 - Cloudflare Pages는 GitHub 저장소 연결 후 `npm run build`, 출력 `dist`, `BASE_PATH=/`, `SITE_URL=https://실제호스트`로 설정합니다. 운영 전 아래 배포 문서를 확인하세요.
 
 ## 데이터와 한계
