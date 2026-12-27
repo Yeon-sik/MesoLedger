@@ -22,6 +22,8 @@ import { GearStage, GearIcon, IconSource } from './GearArt'
 import { EquipmentWindow } from './EquipmentWindow'
 import { useNexonAccess } from '../../components/NexonAccess'
 import { HistoryImport } from './HistoryImport'
+import { gearName } from './historyCosts'
+import { holdingPeriods } from './historyPeriod'
 import { RosterButton } from './RosterImport'
 import { useBookScope } from '../../components/BookScope'
 import type { Gear, NexonProfile } from '../../providers/equipment'
@@ -88,6 +90,7 @@ function AssetCard({
   names,
   open,
   addCosts,
+  track,
   evaluate,
   ...props
 }: PageProps & {
@@ -96,6 +99,7 @@ function AssetCard({
   names: Lookup
   open: (draft: Draft) => void
   addCosts: (draft: CostDraft) => void
+  track: () => void
   evaluate: (draft: ValuationDraft) => void
 }) {
   const { data, save } = props
@@ -179,6 +183,11 @@ function AssetCard({
           </div>
         )}
         <ExpenseBreakdown asset={asset} data={data} />
+        {!data.profile.demo && !archived && (
+          <button type="button" className="item-history-trigger" onClick={track}>
+            <History size={16} /> 이 장비 강화 내역 대조
+          </button>
+        )}
         {sale && (
           <div className="between">
             <span>
@@ -330,8 +339,9 @@ export function Items(props: PageProps) {
   const [selection, select] = useState('')
   const [signup, setSignup] = useState<{ slot?: string; profile?: NexonProfile } | null>(null)
   const [compare, setCompare] = useState<'lookup' | 'demo' | null>(null)
-  const [importing, setImporting] = useState(false)
+  const [importing, setImporting] = useState<{ itemId?: string; justRegistered?: boolean }>()
   const { names, assets } = useMemo(() => portfolio(data), [data])
+  const tracked = importing?.itemId ? assets.find((a) => a.item.id === importing.itemId) : undefined
   const candidates = assets.filter(
     ({ item, state, owner }) =>
       owners.has(state.characterId) && matchesSearch(search, item.name, item.slot, owner),
@@ -391,7 +401,16 @@ export function Items(props: PageProps) {
         : undefined
     if (next.items.length > data.items.length) {
       reset()
-      select(next.items.at(-1)!.id)
+      const item = next.items.at(-1)!
+      select(item.id)
+      if (
+        !data.profile.demo &&
+        costDraft?.gear &&
+        next.items.length === data.items.length + 1 &&
+        gearName(costDraft.gear.name) === gearName(item.name)
+      ) {
+        setImporting({ itemId: item.id, justRegistered: true })
+      }
     } else if (chargedItem) {
       if (!rows.some((a) => a.item.id === chargedItem)) reset()
       select(chargedItem)
@@ -406,7 +425,7 @@ export function Items(props: PageProps) {
         <div className="actions">
           {first && <RosterButton {...props} onRegistered={reset} />}
           {!data.profile.demo && !first && (
-            <button onClick={() => setImporting(true)}>
+            <button onClick={() => setImporting({})}>
               <History />
               강화 내역 가져오기
             </button>
@@ -514,6 +533,7 @@ export function Items(props: PageProps) {
                     names={names}
                     open={open}
                     addCosts={addCosts}
+                    track={() => setImporting({ itemId: current.item.id })}
                     evaluate={evaluate}
                   />
                 </div>
@@ -523,12 +543,20 @@ export function Items(props: PageProps) {
         </>
       )}
       <IconSource />
-      {importing && !data.profile.demo && !first && (
+      {importing && !data.profile.demo && !first && (!importing.itemId || tracked) && (
         <HistoryImport
           {...props}
-          roster={activeRoster}
+          save={save}
+          roster={tracked ? data.characters.filter((c) => !c.archived) : activeRoster}
+          equipment={
+            tracked && {
+              asset: tracked,
+              periods: holdingPeriods(tracked),
+              justRegistered: importing.justRegistered,
+            }
+          }
           initialOwner={ownerId}
-          close={() => setImporting(false)}
+          close={() => setImporting(undefined)}
         />
       )}
       {signup !== null && (

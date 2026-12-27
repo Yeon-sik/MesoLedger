@@ -488,6 +488,12 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
           </select>
         </label>
       )}
+      {purchase && equipment && selectedGear && !data.profile.demo && (
+        <small className="wide muted">
+          실제 구매 일시와 금액을 입력하세요. 저장 후 구매 시점부터 이 장비의 강화 내역을 대조할 수
+          있습니다.
+        </small>
+      )}
       {item && (
         <strong className="wide">
           {item.name} · {item.slot}

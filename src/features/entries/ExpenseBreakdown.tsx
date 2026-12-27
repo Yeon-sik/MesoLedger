@@ -13,9 +13,15 @@ export function ExpenseBreakdown({ asset, data }: { asset: Asset; data: Data }) 
   }
   const usage = new Map<string, number>()
   let unpriced = 0
+  let imported = 0
+  let importedMeso = 0n
   for (const event of asset.history) {
     if (!('type' in event) || event.type !== 'enhance') continue
     const category = event.category.trim() || '기타 강화'
+    if (event.enhanceFingerprint) {
+      imported++
+      if (event.currency === 'MESO') importedMeso += BigInt(event.amount)
+    }
     if (event.enhanceFingerprint && event.amount === '0') {
       unpriced++
       usage.set(category, (usage.get(category) ?? 0) + 1)
@@ -29,6 +35,16 @@ export function ExpenseBreakdown({ asset, data }: { asset: Asset; data: Data }) 
 
   return (
     <section className="gear-expenses" aria-label="항목별 추가 비용">
+      {imported > 0 && (
+        <div className="gear-imported">
+          <span>
+            넥슨 강화 이력 {imported}건 · 금액 입력 {imported - unpriced}건
+          </span>
+          <strong>
+            원가에 포함된 금액 <Money data={data} value={importedMeso} />
+          </strong>
+        </div>
+      )}
       {unpriced > 0 && (
         <div role="group" aria-label="금액 미입력 사용 기록">
           <strong>사용 기록만 {unpriced}건</strong>

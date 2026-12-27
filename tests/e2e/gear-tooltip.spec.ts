@@ -101,6 +101,8 @@ test('장비 툴팁을 확인한 뒤 구매와 강화 비용을 한 번에 저�
   await prices.nth(1).fill('2000')
   await dialog.getByLabel('수량', { exact: true }).nth(1).fill('10000')
   await button(page, '거래 저장').click()
+  await expect(dialog).toContainText('구매를 저장했습니다')
+  await button(page, '나중에').click()
   await expect(dialog).toHaveCount(0)
   const card = page.locator('.gear-card').filter({ hasText: staff.name })
   await expect(card).toContainText('34억 2,000만 메소')

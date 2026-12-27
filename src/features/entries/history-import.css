@@ -16,6 +16,98 @@
   border-color: var(--purple);
   background: color-mix(in srgb, var(--raised), var(--purple) 9%);
 }
+.gear-cost .item-history-trigger {
+  margin-top: 0.85rem;
+  width: 100%;
+  color: var(--purple);
+  background: color-mix(in srgb, var(--purple) 9%, var(--surface));
+}
+.gear-cost .item-history-trigger:hover {
+  background: color-mix(in srgb, var(--purple) 17%, var(--surface));
+}
+.item-match {
+  display: grid;
+  gap: 0.55rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.item-match h3 {
+  font-size: 1.06rem;
+}
+.item-match dl,
+.item-match dd {
+  margin: 0;
+}
+.item-match dl {
+  border-block: 1px solid var(--line);
+  display: grid;
+  gap: 0.38rem;
+  padding-block: 0.65rem;
+  font-size: 0.91rem;
+}
+.item-match dl > div {
+  display: grid;
+  grid-template-columns: 4.3rem minmax(0, 1fr);
+}
+.item-match dt,
+.item-match small,
+.history-existing {
+  color: var(--muted);
+}
+.history-existing {
+  font-size: 0.9rem;
+  line-height: 1.7;
+}
+.history-cost-preview {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.4rem;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+.history-cost-preview strong {
+  color: var(--gold);
+}
+dialog:has(.item-match) .dialog-head {
+  flex-wrap: nowrap;
+}
+dialog:has(.item-match) .dialog-head h2 {
+  text-wrap: balance;
+  word-break: keep-all;
+}
+.history-import > label {
+  min-width: 0;
+}
+dialog:has(.history-import > .item-match) {
+  padding-bottom: 0;
+}
+.history-import:has(.item-match) > .actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--surface);
+  padding-block: 0.7rem;
+  border-top: 1px solid var(--line);
+}
+.history-import:has(.item-match) :is(input, select) {
+  scroll-margin-block: 6rem;
+}
+.history-event label:has(input[type='checkbox']) {
+  min-height: 2rem;
+  cursor: pointer;
+}
+.history-event label:has(input:disabled) {
+  cursor: default;
+}
+@media (max-width: 360px) {
+  .history-import:has(.item-match) > .actions button,
+  dialog:has(.item-match) .history-summary .actions button {
+    font-size: 0.85rem;
+    padding-inline: 0.5rem;
+  }
+}
 .history-guide,
 .history-event {
   display: grid;
