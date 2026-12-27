@@ -41,8 +41,11 @@ test('조회 시에만 보안 확인을 실행하고 같은 조회 결과를 재
     const body = request.postDataJSON()
     calls.push(body)
     expect(request.headers().referer).toBeUndefined()
-    if (body.equipmentWindow) return route.fulfill({ json: { profile, frames: [{ day: '', items: [] }] } })
-    if (request.headers()['x-turnstile-token'] === 'proof') return route.fulfill({ json: { profile } })
+    expect(request.headers()['content-type']).toMatch(/^text\/plain/i)
+    expect(request.headers()['x-turnstile-token']).toBeUndefined()
+    if (body.equipmentWindow)
+      return route.fulfill({ json: { profile, frames: [{ day: '', items: [] }], cash: [], android: null } })
+    if (body.turnstileToken === 'proof') return route.fulfill({ json: { profile } })
     return route.fulfill({ status: 403, json: { code: 'TURNSTILE_REQUIRED' } })
   })
   const modal = await start(page)
@@ -65,23 +68,39 @@ test('조회 시에만 보안 확인을 실행하고 같은 조회 결과를 재
   const lookup = board.getByRole('button', { name: '장비 조회', exact: true })
   await expect(lookup).toBeVisible()
   const query = { name: profile.name, dates: [], profileOnly: true }
-  expect(calls).toEqual([query, query])
+  const retry = { ...query, turnstileToken: 'proof' }
+  expect(calls).toEqual([query, retry])
   await lookup.click()
   await expect(board).toContainText('장착 0개')
-  expect(calls).toEqual([query, query, { name: profile.name, dates: [], equipmentWindow: true }])
+  await board.getByRole('button', { name: '장비 새로고침' }).click()
+  await expect(board).toContainText('장착 0개')
+  expect(calls).toEqual([query, retry, { name: profile.name, dates: [], equipmentWindow: true }])
   expect(scripts).toBe(1)
 })
 
 test('공개 조회 한도 초과와 서버 장애에도 캐릭터를 직접 저장한다', async ({ page }) => {
+  const now = Date.now()
+  await page.clock.setFixedTime(now)
   let status = 429
-  await page.route(endpoint, (route) => route.fulfill({ status, body: 'unavailable' }))
+  let calls = 0
+  await page.route(endpoint, (route) => {
+    calls++
+    return route.fulfill({ status, body: 'unavailable' })
+  })
   const modal = await start(page)
   const search = modal.getByRole('button', { name: '넥슨 캐릭터 검색', exact: true })
   await search.click()
   await expect(modal.getByRole('alert')).toContainText('조회 한도')
   status = 503
   await search.click()
+  await expect(modal.getByRole('alert')).toContainText('조회 한도')
+  expect(calls).toBe(1)
+  await page.clock.setFixedTime(now + 60000)
+  await search.click()
   await expect(modal.getByRole('alert')).toContainText('직접 입력')
+  await search.click()
+  await expect(modal.getByRole('alert')).toContainText('직접 입력')
+  expect(calls).toBe(2)
   await modal.getByLabel('월드').fill(profile.world)
   await modal.getByLabel('직업').fill(profile.job)
   await modal.getByRole('button', { name: '캐릭터 저장' }).click()
