@@ -30,6 +30,7 @@ import type { Draft } from './transactions'
 import { QuickTransaction } from './TransactionDialog'
 import { History } from './TransactionList'
 import { Paged } from './Pager'
+import { RosterButton } from './RosterImport'
 import './characters.css'
 
 function AccountEditor({ edit, ...props }: EditorProps & { edit?: GameAccount }) {
@@ -308,6 +309,14 @@ export function Characters(props: PageProps) {
               <UserRoundPlus />
               캐릭터 추가
             </button>
+            <RosterButton
+              {...props}
+              onRegistered={() => {
+                setSearch('')
+                setStatus('')
+                select('')
+              }}
+            />
           </div>
         </div>
         {!!data.accounts.length && (

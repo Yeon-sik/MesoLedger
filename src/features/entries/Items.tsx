@@ -22,6 +22,7 @@ import { GearStage, GearIcon, IconSource } from './GearArt'
 import { EquipmentWindow } from './EquipmentWindow'
 import { useNexonAccess } from '../../components/NexonAccess'
 import { HistoryImport } from './HistoryImport'
+import { RosterButton } from './RosterImport'
 import { useBookScope } from '../../components/BookScope'
 import type { Gear, NexonProfile } from '../../providers/equipment'
 import { EquipmentCostDialog, type CostDraft } from './EquipmentCostDialog'
@@ -403,6 +404,7 @@ export function Items(props: PageProps) {
       <div className="between gear-title">
         <h2>장비창</h2>
         <div className="actions">
+          {first && <RosterButton {...props} onRegistered={reset} />}
           {!data.profile.demo && !first && (
             <button onClick={() => setImporting(true)}>
               <History />

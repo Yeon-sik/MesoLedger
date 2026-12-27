@@ -10,7 +10,7 @@ type Access = {
   revision: number
   manage: Action
   disconnect: Action
-  run: (action: Action) => void
+  run: (action: Action, purpose?: 'roster') => void
 }
 const AccessContext = createContext<Access | null>(null)
 
@@ -24,7 +24,7 @@ export function useNexonAccess() {
 export function NexonAccess({ children }: { children: ReactNode }) {
   const [connected, setConnected] = useState(false)
   const [revision, setRevision] = useState(0)
-  const [prompt, setPrompt] = useState<{ after?: Action }>()
+  const [prompt, setPrompt] = useState<{ after?: Action; purpose?: 'roster' }>()
   function disconnect() {
     disconnectNexon()
     setConnected(false)
@@ -49,9 +49,9 @@ export function NexonAccess({ children }: { children: ReactNode }) {
         revision,
         manage: () => setPrompt({}),
         disconnect,
-        run: (action) => {
+        run: (action, purpose) => {
           if (connected) action()
-          else setPrompt({ after: action })
+          else setPrompt({ after: action, purpose })
         },
       }}
     >
@@ -59,6 +59,7 @@ export function NexonAccess({ children }: { children: ReactNode }) {
       {prompt && (
         <KeyDialog
           resume={!!prompt.after}
+          roster={prompt.purpose === 'roster'}
           close={() => setPrompt(undefined)}
           ready={() => {
             if (connected) setRevision((value) => value + 1)
@@ -72,7 +73,17 @@ export function NexonAccess({ children }: { children: ReactNode }) {
   )
 }
 
-function KeyDialog({ resume, ready, close }: { resume: boolean; ready: Action; close: Action }) {
+function KeyDialog({
+  resume,
+  roster,
+  ready,
+  close,
+}: {
+  resume: boolean
+  roster: boolean
+  ready: Action
+  close: Action
+}) {
   const { connected, disconnect } = useNexonAccess()
   const field = useRef<HTMLInputElement>(null)
   const active = useRef<AbortController | null>(null)
@@ -118,12 +129,14 @@ function KeyDialog({ resume, ready, close }: { resume: boolean; ready: Action; c
           <strong>
             {connected
               ? '이 탭에 개인 키가 연결되어 있습니다.'
-              : '본인이 발급받은 메이플스토리 키를 사용하세요.'}
+              : roster
+                ? '보유 캐릭터를 불러와 선택한 캐릭터만 등록합니다.'
+                : '본인이 발급받은 메이플스토리 키를 사용하세요.'}
           </strong>
         </div>
         <p>
-          츄츄지지에서 사용하던 본인 키도 입력할 수 있습니다. 같은 키를 쓰면 두 사이트의 호출량이
-          합산됩니다.
+          츄츄지지에서 쓰던 본인의 메이플스토리 API 키를 그대로 입력할 수 있습니다. 같은 키를 쓰면 두
+          사이트의 호출량이 합산됩니다.
         </p>
         <label>
           {connected ? '새 개인 API 키' : '개인 API 키'}
@@ -146,13 +159,17 @@ function KeyDialog({ resume, ready, close }: { resume: boolean; ready: Action; c
         </label>
         <small className="muted" id="key-handling">
           키는 넥슨으로만 전송하며 장부와 백업에 저장하지 않습니다. 새로고침하거나 탭을 닫으면 연결이
-          해제됩니다. 연결 확인에 공지 목록 조회 1회를 사용합니다.
+          해제됩니다.{' '}
+          {roster
+            ? '키 확인과 캐릭터 목록 조회에 각각 1회씩 사용합니다.'
+            : '연결 확인에 공지 목록 조회 1회를 사용합니다.'}
         </small>
         <details>
           <summary>API 키 확인 및 발급 방법</summary>
           <p>
-            넥슨 Open API에 로그인한 뒤 내 애플리케이션에서 메이플스토리 키를 확인하세요. 키가 없으면
-            애플리케이션 등록 안내를 따라 본인 용도에 맞게 발급하세요. 키를 다른 사람과 공유하지 마세요.
+            넥슨 Open API의 내 애플리케이션에서 본인이 등록한 앱을 선택하고 기본 정보의 API 키를 복사하세요.
+            츄츄지지에서 넥슨 로그인만 사용했다면 별도로 발급한 키가 필요합니다. 키를 다른 사람과 공유하지
+            마세요.
           </p>
           <div className="row">
             <a href="https://openapi.nexon.com/ko/my-application/" target="_blank" rel="noreferrer">
@@ -197,7 +214,7 @@ function KeyDialog({ resume, ready, close }: { resume: boolean; ready: Action; c
   )
 }
 
-export function NexonSettings() {
+export function NexonSettings({ children }: { children?: ReactNode }) {
   const { connected, manage, disconnect } = useNexonAccess()
   return (
     <section className="panel stack" aria-label="넥슨 Open API">
@@ -208,10 +225,11 @@ export function NexonSettings() {
         <span className="badge">{connected ? '이 탭에서 연결됨' : '연결 안 됨'}</span>
       </div>
       <p className="muted">
-        캐릭터 검색, 장착 장비 조회와 본인 강화 내역에 사용합니다. 키는 새로고침하면 지워집니다. 직접 입력과
-        파일 가져오기는 키 없이 사용할 수 있습니다.
+        보유 캐릭터 등록, 장착 장비 조회와 본인 강화 내역에 사용합니다. 키는 새로고침하면 지워집니다. 직접
+        입력과 파일 가져오기는 키 없이 사용할 수 있습니다.
       </p>
       <div className="actions">
+        {children}
         <button type="button" onClick={manage}>
           {connected ? '키 변경' : '개인 키 연결'}
         </button>

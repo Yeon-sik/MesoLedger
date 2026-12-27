@@ -15,6 +15,7 @@ import {
 import { emptyData, type Data } from '../domain/model'
 import { appUrl, href } from '../site'
 import { NexonSettings } from './NexonAccess'
+import { RosterButton } from '../features/entries/RosterImport'
 
 const count = (data: Data) =>
   '계정 ' +
@@ -30,7 +31,8 @@ const count = (data: Data) =>
   '건 · 시나리오 ' +
   data.scenarios.length +
   '개'
-export function Settings({ data, save }: PageProps) {
+export function Settings(props: PageProps) {
+  const { data, save } = props
   const [category, setCategory] = useState('')
   const [backup, preview] = useState<ReturnType<typeof parseBackupWithMetadata>>()
   const [error, fail] = useState('')
@@ -111,7 +113,9 @@ export function Settings({ data, save }: PageProps) {
   }
   return (
     <div className="stack settings">
-      <NexonSettings />
+      <NexonSettings>
+        <RosterButton {...props} />
+      </NexonSettings>
       <section className="panel stack">
         <div className="between">
           <div className="row">

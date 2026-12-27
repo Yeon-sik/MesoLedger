@@ -30,6 +30,7 @@ import { appPages, appUrl, href, type Page } from '../site'
 import { ErrorContext, Modal, type PageProps } from './shared'
 import { Help } from './Help'
 import { Characters, Transactions, Items, QuickTransaction } from '../features/entries'
+import { RosterButton } from '../features/entries/RosterImport'
 import { Dashboard, Analytics, Scenarios, Time } from '../features/insights'
 import { Settings } from './Settings'
 import { NexonAccess, useNexonAccess } from './NexonAccess'
@@ -59,7 +60,7 @@ const pages = Object.keys(views) as Page[]
 const keywords: Record<Page, string> = {
   '': '수입 지출 주간 메소 요약',
   transactions: '내역 거래내역 원장 CSV',
-  characters: '월드 계정 장비정보 넥슨 검색',
+  characters: '월드 계정 장비정보 넥슨 검색 API로 캐릭터 등록 보유 캐릭터 가져오기',
   items: '인벤토리 비교 변동 이력 강화 판매 평가',
   time: '플레이 기록 타이머',
   analytics: '분석 주보 보스 사냥',
@@ -468,7 +469,8 @@ function Ledger({ initial }: { initial: Page }) {
     </ErrorContext.Provider>
   )
 }
-function Welcome({ data, go }: PageProps) {
+function Welcome(props: PageProps) {
+  const { data, go } = props
   return (
     <section className="panel welcome stack">
       <div className="welcome-start stack">
@@ -478,6 +480,7 @@ function Welcome({ data, go }: PageProps) {
             {data.accounts.length ? '캐릭터 등록하기' : '계정과 캐릭터 등록'}
             <ChevronRight size={17} />
           </button>
+          <RosterButton {...props} />
           <a className="btn" href={appUrl('', true)}>
             데모 둘러보기
           </a>
