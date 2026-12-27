@@ -53,6 +53,15 @@
 
 추천 목록은 [골드리치와 챌린저스 이벤트](https://m.maplestory.nexon.com/News/Update/819), [모멘텀 패스](https://m.maplestory.nexon.com/News/Update/815), [코디](https://maplestory.nexon.com/News/CashShop/50/161), [펫](https://maplestory.nexon.com/News/CashShop/55/56), 인벤의 [사냥 도핑 공략](https://www.inven.co.kr/board/maple/2304/48572)과 [용어 정리](https://www.inven.co.kr/board/maple/2304/44415)를 참고했다.
 
+### 경매장 구매 스크린샷
+
+거래 장부·거래 추가·장비 등록에서 **스크린샷**을 누르거나 Ctrl+V로 메이플 옥션 구매 완료 한 줄을 붙여넣는다. 왼쪽 아이콘과 메소 아이콘, 오른쪽 날짜를 모두 포함한다. 인식은 브라우저 내부에서 처리하고 원본 이미지는 장부에 저장하지 않는다.
+
+- 장비 강화 표시, 해당 캐릭터가 이전에 저장한 지출명, 추천 목록과 별칭, 품목명 규칙으로 분류한다. 한 글자 차이의 후보가 유일하면 제안하며 이름 변경은 직접 적용한다. 분류가 비면 저장 전에 선택한다.
+- 이름 옆의 ×3, (3개), 3개 같은 표기를 수량으로 읽는다. 수량이 없으면 1건이다. 가격은 총액이 기본이고 개당 가격이라면 단가로 전환한다. 총액을 수량으로 나눌 수 없을 때는 반올림하지 않고 묶음 1건으로 입력한다.
+- 경매장에서 산 캐시 아이템도 메소 소비로 반영한다. W 표시가 있는 경우 실제 관세를 입력하면 같은 캐릭터의 MP 지출로 연결된다. 장비 구매는 기존 장비 원가 규칙을 따른다. 별도 지출로 기록한 재료를 장비 비용에 중복 입력하지 않는다.
+- 이름 사전은 [넥슨 기타 아이템 안내](https://maplestory.nexon.com/Guide/N23GameInformation/Articles/419), [전문기술](https://maplestory.nexon.com/Guide/N23GameInformation/Articles/379), [주문서 강화](https://maplestory.nexon.com/Guide/N23GameInformation/Articles/374), [로얄 스타일](https://maplestory.nexon.com/News/CashShop/131/138), [인벤 경매장 주요 품목](https://m.inven.co.kr/board/maple/5974/7523628), [약초채집](https://m.inven.co.kr/webzine/wznews.php?idx=93510&iskin=maple&site=maple), [광물 목록](https://maplescanner.com/info/mining)을 참고한다. 추천 목록은 수동 입력과 공유하며 과거 이벤트와 거래 제한 품목도 포함한다.
+
 ## 장비 비용 입력
 
 **장비 등록**에서 메소 구매가와 여러 추가 비용을 함께 저장한다. 직접 얻은 장비는 구매가를 0으로 입력한다. 나중에 발생한 지출은 장비 목록의 **비용 추가**에서 발생 일시를 지정한다. 항목은 자유롭게 입력할 수 있고, 단가와 수량에 억·만 단위를 사용할 수 있다.

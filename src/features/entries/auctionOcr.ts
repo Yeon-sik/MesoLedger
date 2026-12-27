@@ -1,3 +1,4 @@
+import { slotFor, splitAuctionName } from './auctionItems'
 import { createWorker, PSM } from 'tesseract.js'
 import workerPath from 'tesseract.js/dist/worker.min.js?url'
 import corePath from 'tesseract.js-core/tesseract-core-lstm.wasm.js?url'
@@ -7,33 +8,13 @@ import { isValid, parseISO } from 'date-fns'
 
 export type Receipt = {
   name: string
+  quantity?: string
   slot: string
   memo: string
   amount: string
   day: string
   world: boolean
   preview: string
-}
-
-function slotFor(name: string) {
-  const parts = [
-    '펜던트',
-    '벨트',
-    '귀고리',
-    '망토',
-    '장갑',
-    '신발',
-    '엠블렘',
-    '어깨장식',
-    '포켓 아이템',
-    '눈장식',
-    '얼굴장식',
-    '모자',
-    '상의',
-    '하의',
-  ]
-  if (/링$|반지$/.test(name)) return '반지'
-  return parts.find((part) => name.endsWith(part)) ?? ''
 }
 
 // Normalize the complete auction row. The coin and name share a baseline even in a tilted photo.
@@ -177,8 +158,9 @@ export async function readAuction(file: File, signal: AbortSignal): Promise<Rece
     if (!/구매완료/.test(status.replace(/\s/g, '')))
       throw Error('구매 완료 문구를 읽지 못했습니다. 구매 한 줄을 선명하게 잘라 주세요.')
     const rawName = await read(row.name)
-    const name = rawName.replace(/\s*\(\+\d+\)\s*$/, '')
-    const scroll = rawName.slice(name.length).trim()
+    const base = rawName.replace(/\s*\(\+\d+\)\s*$/, '')
+    const scroll = rawName.slice(base.length).trim()
+    const { name, quantity } = splitAuctionName(base)
     const price = (await read(row.price)).replace(/\s|,/g, '')
     const date = (await read(row.date)).replace(/\s/g, '').replace(/[./]/g, '-')
     const day = /^20\d\d-\d\d-\d\d$/.test(date) && isValid(parseISO(date)) ? date : ''
@@ -196,6 +178,7 @@ export async function readAuction(file: File, signal: AbortSignal): Promise<Rece
     }
     return {
       name,
+      quantity,
       slot: slotFor(name),
       memo: [scroll, stars].filter(Boolean).join(' · '),
       amount,

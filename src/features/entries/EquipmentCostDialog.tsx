@@ -3,7 +3,16 @@ import { ChevronDown, Plus, X } from 'lucide-react'
 import { Help } from '../../components/Help'
 import { useBookScope } from '../../components/BookScope'
 import { AmountField } from '../../components/shared'
-import { now, uid, type Currency, type Transaction } from '../../domain/model'
+import { scrolls } from './expenseCatalog'
+import {
+  auctionSuggestion,
+  auctionPrice,
+  classifyAuction,
+  saveAuctionExpense,
+  slotFor,
+  type AuctionKind,
+} from './auctionItems'
+import { now, uid, expenseKinds, type Currency, type Transaction } from '../../domain/model'
 import { formatAmount, parseAmount } from '../../domain/money'
 import type { Gear } from '../../providers/equipment'
 import { equipmentSlots } from '../../providers/itemIcons'
@@ -35,23 +44,6 @@ export type CostDraft = {
 type Row = CostLine & { id: string }
 
 const common = ['스타포스', '잠재능력', '에디셔널 잠재능력']
-const scrolls = [
-  '순백의 주문서 10%',
-  '이노센트 주문서 50%',
-  '아크 이노센트 주문서 100%',
-  '놀라운 긍정의 혼돈 주문서 60%',
-  '긍정의 혼돈 주문서 50%',
-  '프리미엄 악세서리 공격력 주문서 100%',
-  '프리미엄 악세서리 마력 주문서 100%',
-  '프리미엄 펫장비 공격력 주문서 100%',
-  '프리미엄 펫장비 마력 주문서 100%',
-  '매지컬 한손무기 공격력 주문서 100%',
-  '매지컬 두손무기 공격력 주문서 100%',
-  '매지컬 한손무기 마력 주문서 100%',
-  '매지컬 두손무기 마력 주문서 100%',
-  '펫장비 순백의 주문서 100%',
-  '리턴 스크롤',
-]
 const presets = [
   ...common,
   ...scrolls,
@@ -228,6 +220,9 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
   const item = data.items.find((i) => i.id === itemId)
   const purchase = !itemId
   const [receipt, setReceipt] = useState(draft.receipt)
+  const [override, setOverride] = useState<AuctionKind>()
+  const [quantity, setQuantity] = useState(receipt?.quantity ?? '1')
+  const [perUnit, setPerUnit] = useState(false)
   const [world, setWorld] = useState(!!receipt?.world)
   const [fee, setFee] = useState('')
   const [showScrolls, setShowScrolls] = useState(false)
@@ -241,7 +236,10 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
   )
   function applyReceipt(result: Receipt) {
     setReceipt(result)
-    if (!gear) setName(result.name)
+    setOverride(undefined)
+    setQuantity(result.quantity ?? '1')
+    setPerUnit(false)
+    setName(result.name)
     if (!draft.slot) setSlot(result.slot)
     setAmount(result.amount)
     setDate(result.day ? result.day + 'T00:00:00' : '')
@@ -273,6 +271,24 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
       roster[0]?.id ??
       '',
   )
+  const scanning = purchase && !!receipt
+  const suggestion = scanning && !receipt.memo ? auctionSuggestion(name) : undefined
+  const guess = scanning
+    ? classifyAuction(name, data, owner, !!receipt.memo && name === receipt.name)
+    : undefined
+  const kind = scanning ? (override ?? guess) : '장비'
+  const expense = kind && kind !== '장비' ? kind : undefined
+  const equipment = kind === '장비'
+  const selectedGear = gear && (!receipt || gear.name === name) ? gear : undefined
+  let pricing,
+    priceError = ''
+  if (expense && amount.trim() && quantity.trim()) {
+    try {
+      pricing = auctionPrice(amount, quantity, perUnit)
+    } catch (error) {
+      priceError = error instanceof Error ? error.message : '금액과 수량을 확인하세요.'
+    }
+  }
   function append(category: string) {
     setShowScrolls(false)
     setLines((prev) => [
@@ -288,14 +304,28 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
           { category: '월드통합 관세', currency: 'MP', quantity: '1', unitPrice: fee, description: '' },
         ]
       : lines
-  const preview = gear ?? { name: name.trim() || '새 장비', slot: slot.trim() || '부위 선택', fields: {} }
+  const preview = selectedGear ?? {
+    name: name.trim() || '새 장비',
+    slot: slot.trim() || '부위 선택',
+    fields: {},
+  }
   return (
     <EntryForm
       {...props}
-      title={edit ? '비용 수정' : copy ? '비용 복제' : purchase ? '장비 등록' : '비용 추가'}
+      title={
+        scanning
+          ? '경매장 구매 확인'
+          : edit
+            ? '비용 수정'
+            : copy
+              ? '비용 복제'
+              : purchase
+                ? '장비 등록'
+                : '비용 추가'
+      }
       submitLabel="거래 저장"
       preview={
-        gear || (purchase && !receipt) ? (
+        (equipment && selectedGear) || (purchase && !receipt) ? (
           <>
             <GearTooltip item={preview} equipped={!!gear} />
             {gear && (gear.detail || Object.values(gear.fields).some(Boolean)) && (
@@ -313,6 +343,18 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
         ) : undefined
       }
       apply={(form) => {
+        if (scanning && !kind) throw Error('구매 분류를 선택하세요.')
+        if (expense)
+          return saveAuctionExpense(data, form, {
+            kind: expense,
+            characterId: owner,
+            amount,
+            quantity,
+            perUnit,
+            world,
+            fee,
+            memo,
+          })
         const occurredAt = dateValue(field(form, 'when'), edit?.occurredAt)
         if (edit) return updateCostLine(data, edit, lines[0], occurredAt)
         return saveEquipmentCosts(data, {
@@ -330,8 +372,49 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
           <img src={receipt.preview} alt="구매 내역 원본" />
           {gear && gear.name !== receipt.name && (
             <small className="negative" role="alert">
-              인식된 장비명 ‘{receipt.name}’과 선택한 장비가 다릅니다. 장비명을 확인하세요.
+              인식된 이름 ‘{receipt.name}’과 선택한 장비가 다릅니다. 구매할 아이템명을 확인하세요.
             </small>
+          )}
+          <label>
+            구매 분류
+            <select
+              required
+              value={kind ?? ''}
+              onChange={(e) => setOverride(e.target.value as AuctionKind)}
+            >
+              <option disabled value="">
+                분류 선택
+              </option>
+              {['장비', ...expenseKinds].map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </select>
+          </label>
+          <small role="status">
+            {override
+              ? '직접 선택'
+              : guess
+                ? '자동 분류 · ' + guess
+                : '이름을 수정하거나 분류를 직접 선택하세요.'}
+            {override && (
+              <button type="button" onClick={() => setOverride(undefined)}>
+                자동 분류로 돌아가기
+              </button>
+            )}
+          </small>
+          {suggestion && (
+            <button
+              type="button"
+              onClick={() => {
+                setName(suggestion)
+                if (!draft.slot) setSlot(slotFor(suggestion))
+              }}
+            >
+              이름 후보 적용 · {suggestion}
+            </button>
+          )}
+          {expense && lines.length > 0 && (
+            <small className="negative">기존 장비 추가 비용은 아이템 지출에 포함되지 않습니다.</small>
           )}
           <small className="muted">
             {receipt.day ? '구매 시각은 00시로 설정했습니다.' : '구매일을 입력하세요.'} 저장 전 금액과
@@ -339,7 +422,7 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
           </small>
         </div>
       )}
-      {!!draft.matches?.length && (
+      {equipment && !!draft.matches?.length && (
         <label className="wide">
           동일 장비 기록
           <select value={itemId} onChange={(e) => setItemId(e.target.value)}>
@@ -361,18 +444,40 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
         <>
           <label>
             아이템명
-            <input required value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
-          </label>
-          <label>
-            장비 부위
             <input
               required
-              maxLength={40}
-              list="cost-slots"
-              value={slot}
-              onChange={(e) => setSlot(e.target.value)}
+              name="expenseName"
+              value={name}
+              maxLength={equipment ? 40 : 100}
+              onChange={(e) => {
+                setName(e.target.value)
+                if (scanning && !draft.slot) setSlot(slotFor(e.target.value))
+              }}
             />
           </label>
+          {expense && (
+            <label>
+              수량
+              <input
+                required
+                inputMode="numeric"
+                value={quantity}
+                onChange={(e) => setQuantity(e.target.value)}
+              />
+            </label>
+          )}
+          {equipment && (
+            <label>
+              장비 부위
+              <input
+                required
+                maxLength={40}
+                list="cost-slots"
+                value={slot}
+                onChange={(e) => setSlot(e.target.value)}
+              />
+            </label>
+          )}
           <datalist id="cost-slots">
             {[...new Set([...equipmentSlots, ...data.items.map((i) => i.slot)])].map((s) => (
               <option value={s} key={s} />
@@ -404,10 +509,22 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
       </label>
       {purchase && (
         <>
+          {expense && (
+            <label className="wide">
+              금액 기준
+              <select
+                value={perUnit ? 'unit' : 'total'}
+                onChange={(e) => setPerUnit(e.target.value === 'unit')}
+              >
+                <option value="total">총액 (수량 전체)</option>
+                <option value="unit">단가 (1개당)</option>
+              </select>
+            </label>
+          )}
           <div className="wide cost-purchase">
             <AmountField
               label="금액"
-              caption="구매 금액 (메소)"
+              caption={expense && perUnit ? '단가 (메소)' : '구매 금액 (메소)'}
               value={amount}
               onChange={setAmount}
               steps
@@ -431,9 +548,9 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
             )}
           </div>
           <label className="wide cost-note">
-            장비 메모 (선택)
+            {expense ? '지출 메모 (선택)' : '장비 메모 (선택)'}
             <input
-              maxLength={1000}
+              maxLength={expense ? 980 : 1000}
               value={memo}
               onChange={(e) => setMemo(e.target.value)}
               placeholder="거래처, 제작 방법 등"
@@ -441,72 +558,98 @@ export function EquipmentCostDialog({ draft, ...props }: EditorProps & { draft: 
           </label>
         </>
       )}
-      <div className="wide cost-lines">
-        <div className="row">
-          <strong>추가 비용</strong>
-          <Help label="추가 비용">
-            한 번 쓴 금액은 수량을 1로 두세요. 재료는 단가와 사용 수량을 입력하세요. 같은 일시로 함께
-            저장됩니다. 메소는 원가에 더하고 MP와 원은 별도로 합산합니다. 판매 수수료는 판매할 때 한 번만
-            입력하세요.
-          </Help>
+      {expense && (
+        <div className="wide auction-result" aria-live="polite">
+          {priceError && <small className="negative">{priceError}</small>}
+          {pricing && (
+            <strong>
+              단가 {formatAmount(pricing.unitPrice)} 메소 × {formatAmount(parseAmount(quantity))}개 · 총{' '}
+              {formatAmount(pricing.total)} 메소
+            </strong>
+          )}
+          <small className="muted">
+            {receipt?.quantity
+              ? '인식한 수량을 확인하세요.'
+              : '수량을 읽지 못해 1건으로 표시합니다. 묶음 구매라면 수량을 확인하세요.'}{' '}
+            경매장 구매는 메소로 기록합니다.{' '}
+            {world && fee.trim() ? '관세는 별도 MP 지출로 연결됩니다.' : ''}
+          </small>
         </div>
-        {!edit && (
-          <div className="cost-presets">
-            {common.map((c) => (
-              <button key={c} type="button" onClick={() => append(c)}>
-                <Plus size={13} aria-hidden />
-                {c}
-              </button>
-            ))}
-            <button type="button" aria-expanded={showScrolls} onClick={() => setShowScrolls(!showScrolls)}>
-              <Plus aria-hidden />
-              주문서
-            </button>
-            <button type="button" onClick={() => append('')}>
-              <Plus size={13} aria-hidden />
-              기타 비용
-            </button>
-          </div>
-        )}
-        {showScrolls && (
-          <div className="cost-scrolls">
-            <button type="button" onClick={() => append('주문의 흔적')}>
-              주문의 흔적
-            </button>
-            <button type="button" onClick={() => append('놀라운 긍정의 혼돈 주문서 60%')}>
-              놀긍혼 60%
-            </button>
-            <button type="button" onClick={() => append('순백의 주문서 10%')}>
-              순백 10%
-            </button>
-            <select aria-label="주문서 종류" value="" onChange={(e) => append(e.target.value)}>
-              <option value="" disabled>
-                주문서 종류 선택
-              </option>
-              {scrolls.map((s) => (
-                <option key={s}>{s}</option>
+      )}
+      {equipment && (
+        <>
+          <div className="wide cost-lines">
+            <div className="row">
+              <strong>추가 비용</strong>
+              <Help label="추가 비용">
+                한 번 쓴 금액은 수량을 1로 두세요. 재료는 단가와 사용 수량을 입력하세요. 같은 일시로 함께
+                저장됩니다. 메소는 원가에 더하고 MP와 원은 별도로 합산합니다. 판매 수수료는 판매할 때 한
+                번만 입력하세요.
+              </Help>
+            </div>
+            {!edit && (
+              <div className="cost-presets">
+                {common.map((c) => (
+                  <button key={c} type="button" onClick={() => append(c)}>
+                    <Plus size={13} aria-hidden />
+                    {c}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  aria-expanded={showScrolls}
+                  onClick={() => setShowScrolls(!showScrolls)}
+                >
+                  <Plus aria-hidden />
+                  주문서
+                </button>
+                <button type="button" onClick={() => append('')}>
+                  <Plus size={13} aria-hidden />
+                  기타 비용
+                </button>
+              </div>
+            )}
+            {showScrolls && (
+              <div className="cost-scrolls">
+                <button type="button" onClick={() => append('주문의 흔적')}>
+                  주문의 흔적
+                </button>
+                <button type="button" onClick={() => append('놀라운 긍정의 혼돈 주문서 60%')}>
+                  놀긍혼 60%
+                </button>
+                <button type="button" onClick={() => append('순백의 주문서 10%')}>
+                  순백 10%
+                </button>
+                <select aria-label="주문서 종류" value="" onChange={(e) => append(e.target.value)}>
+                  <option value="" disabled>
+                    주문서 종류 선택
+                  </option>
+                  {scrolls.map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                  <option value="주문서">기타 주문서 직접 입력</option>
+                </select>
+              </div>
+            )}
+            <datalist id="cost-presets">
+              {presets.map((c) => (
+                <option value={c} key={c} />
               ))}
-              <option value="주문서">기타 주문서 직접 입력</option>
-            </select>
+            </datalist>
+            {lines.map((line) => (
+              <CostRow
+                key={line.id}
+                line={line}
+                change={(patch) =>
+                  setLines((rows) => rows.map((r) => (r.id === line.id ? { ...r, ...patch } : r)))
+                }
+                remove={edit ? undefined : () => setLines((rows) => rows.filter((r) => r.id !== line.id))}
+              />
+            ))}
           </div>
-        )}
-        <datalist id="cost-presets">
-          {presets.map((c) => (
-            <option value={c} key={c} />
-          ))}
-        </datalist>
-        {lines.map((line) => (
-          <CostRow
-            key={line.id}
-            line={line}
-            change={(patch) =>
-              setLines((rows) => rows.map((r) => (r.id === line.id ? { ...r, ...patch } : r)))
-            }
-            remove={edit ? undefined : () => setLines((rows) => rows.filter((r) => r.id !== line.id))}
-          />
-        ))}
-      </div>
-      <CostTotals purchase={purchase ? amount : undefined} lines={charges} />
+          <CostTotals purchase={purchase ? amount : undefined} lines={charges} />
+        </>
+      )}
     </EntryForm>
   )
 }

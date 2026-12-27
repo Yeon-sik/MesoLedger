@@ -74,7 +74,7 @@ export function AuctionInput({ onRead }: { onRead: (value: Receipt) => void }) {
       </button>
       <Help label="스크린샷">
         메이플 옥션 구매 완료 한 줄을 아이콘부터 날짜까지 잘라 붙여넣거나 파일을 선택하세요. 이 기기에서
-        인식하며 저장 전에 수정할 수 있습니다.
+        장비·소비·기타·캐시로 자동 분류합니다. 저장 전에 분류와 수량, 금액을 확인하세요.
       </Help>
       {error && (
         <small className="negative" role="alert">
