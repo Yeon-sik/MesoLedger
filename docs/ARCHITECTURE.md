@@ -15,7 +15,7 @@
 | 도메인      | [model](../src/domain/model.ts), [validation](../src/domain/validation.ts), [ledger](../src/domain/ledger.ts), [money](../src/domain/money.ts) | Zod 스키마, 참조 검증, 원장 재생, 정수 금액 변환                 |
 | 데이터      | [database](../src/database/index.ts), [backup](../src/database/backup.ts), [csv](../src/database/csv.ts)                                       | Dexie 저장과 구독, 버전 이전, 백업·병합, 거래 내보내기           |
 
-Astro는 `output: 'static'`으로 빌드한다. [앱 경로 파일](../src/pages/app/%5B...page%5D.astro)은 각 앱 주소의 HTML 파일을 생성하고, 브라우저가 `client:only="react"`로 장부를 연다. 장부 로그인과 서버 측 장부 데이터베이스가 없다. 선택 기능인 [넥슨 중계](NEXON.md)는 호출 제한용 카운터만 서버 SQLite에 저장한다. 이미 열린 앱에서 계산과 저장은 브라우저 안에서 처리한다. 오프라인에서 새로고침하거나 처음 방문하는 경우까지 보장하지 않는다.
+Astro는 `output: 'static'`으로 빌드한다. [앱 경로 파일](../src/pages/app/%5B...page%5D.astro)은 각 앱 주소의 HTML 파일을 생성하고, 브라우저가 `client:only="react"`로 장부를 연다. 장부 로그인과 서버 측 장부 데이터베이스가 없다. 선택 기능인 [개인 키 조회](NEXON.md)는 해당 탭에서 넥슨 Open API로 직접 요청한다. 이미 열린 앱에서 계산과 저장은 브라우저 안에서 처리한다. 오프라인에서 새로고침하거나 처음 방문하는 경우까지 보장하지 않는다.
 
 ## 거래 한 건을 저장하는 순서
 
@@ -68,6 +68,6 @@ CSV는 거래 조회용이다. 한글을 위해 UTF-8 BOM을 붙이고 따옴표
 
 ## 외부 데이터 연결 경계
 
-[수동 제공자](../src/providers/manual.ts)는 `CharacterDataProvider` 구현으로 프로필과 장비 스냅샷의 사본을 반환한다. `mapProfile`은 이름, 월드, 직업, 레벨만 반영하고 내부 UUID와 계정 연결을 유지한다. 스냅샷만으로 구매·강화 거래를 생성하지 않는다. 수동 제공자는 넥슨에 요청하지 않는다. 공개 조회는 [브라우저](../src/providers/nexon.ts)에서 [Worker](../worker/index.mjs)로 닉네임과 조회 조건만 보내며, Worker와 PC 연결 프로그램은 [허용된 조회 경로와 응답 필드](../scripts/nexon-lookup.mjs)를 공유한다.
+[수동 제공자](../src/providers/manual.ts)는 `CharacterDataProvider` 구현으로 프로필과 장비 스냅샷의 사본을 반환한다. `mapProfile`은 이름, 월드, 직업, 레벨만 반영하고 내부 UUID와 계정 연결을 유지한다. 스냅샷만으로 구매·강화 거래를 생성하지 않는다. 수동 제공자는 넥슨에 요청하지 않는다. [개인 키 연결](../src/components/NexonAccess.tsx)은 장부 입력 폼과 분리한다. [조회 클라이언트](../src/providers/nexonClient.ts)의 비공개 필드에 키를 두고 허용된 메이플스토리 경로에만 GET 요청을 보낸다. [장비 정보](../src/providers/nexonLookup.ts)는 필요한 필드만 추리고 [강화 이력](../src/providers/privateHistory.ts)은 한 페이지씩 처리한다. 키를 바꾸거나 연결을 끊으면 이전 요청을 취소하고 조회 캐시를 비운다.
 
 새 거래 유형을 추가할 때는 모델과 통화 제약, 원장 재생, 입력 양식, 통계, 백업 호환성, 계산 안내를 함께 확인한다. [원장 테스트](../tests/unit/ledger.test.ts)와 [저장소 테스트](../tests/unit/database.test.ts)는 실제 브라우저 데이터와 분리된다. 저장소 단위 테스트에는 `fake-indexeddb`를 사용하므로 브라우저 동작은 Playwright로 별도 검증한다.

@@ -6,7 +6,7 @@
 
 1. 장부 시작하기에서 게임 계정 **별칭**과 캐릭터를 등록합니다. 비밀번호는 적지 마세요.
 2. 거래 추가 또는 `N` 키로 캐릭터의 시작 잔액을 입력합니다. `1억 5000만`, `150,000,000` 등 정수 입력을 지원합니다.
-3. 장비 자산에서 구매 후 강화, 평가, 이전과 판매를 기록합니다. 구매 거래는 자동으로 함께 생깁니다.
+3. 장비 자산에서 구매 후 강화, 평가, 이전과 판매를 기록합니다. 구매 거래는 자동으로 함께 생깁니다. [강화 내역 가져오기](docs/NEXON.md#본인-계정의-강화-내역-가져오기)로 본인의 스타포스·잠재능력·큐브와 특수 재화·소울 이력을 연결하고 확인한 지출액만 반영할 수 있습니다.
 4. 시간·PC방에서 타이머를 사용하거나 지난 활동을 입력합니다. 수익성 분석에서 계정별·캐릭터별 손익을 확인하고 시뮬레이터에서 두 투자안을 비교합니다.
 5. 데이터 관리에서 **JSON 백업**을 받습니다. 장부는 같은 브라우저 프로필과 출처 안에만 있습니다. 별도 데모 장부에 먼저 연습할 수도 있습니다.
 
@@ -30,7 +30,6 @@ npm ci
 npm run lint
 npm run typecheck
 npm run test
-npm run test:relay
 npm run build
 npm run test:e2e
 npm audit
@@ -44,8 +43,7 @@ Playwright는 Windows에서 설치된 Chrome을 사용합니다. Linux와 macOS�
 - Dexie와 IndexedDB, Zod, date-fns, 정수 연산용 BigInt
 - Vitest, fake-indexeddb, Playwright, ESLint, Prettier, GitHub Actions
 - GitHub Pages 시험 배포는 Settings → Pages → GitHub Actions를 선택하고 검증된 변경을 main에 반영합니다. 워크플로가 프로젝트 경로를 설정합니다.
-- 선택 기능인 [넥슨 공개 조회](docs/NEXON.md)는 Cloudflare Workers Free에서 운영합니다. 서비스 키는 Worker의 Secret에만 등록합니다.
-- Cloudflare Pages는 GitHub 저장소 연결 후 `npm run build`, 출력 `dist`, `BASE_PATH=/`, `SITE_URL=https://실제호스트`로 설정합니다. 운영 전 아래 배포 문서를 확인하세요.
+- 선택 기능인 [넥슨 조회](docs/NEXON.md)는 개인 키를 연결한 탭에서 넥슨으로 직접 요청합니다. 사이드 메뉴의 **넥슨 API 연결** 또는 **데이터 관리 → 개인 키 연결**에서 본인이 발급한 기존 메이플스토리 키를 사용할 수 있습니다. 배포 설정과 장부에 키를 저장하지 않습니다.
 
 ## 데이터와 한계
 
