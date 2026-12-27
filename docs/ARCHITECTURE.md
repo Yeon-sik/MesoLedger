@@ -74,4 +74,6 @@ CSV는 거래 조회용이다. 한글을 위해 UTF-8 BOM을 붙이고 따옴표
 
 [수동 제공자](../src/providers/manual.ts)는 `CharacterDataProvider` 구현으로 프로필과 장비 스냅샷의 사본을 반환한다. `mapProfile`은 이름, 월드, 직업, 레벨만 반영하고 내부 UUID와 계정 연결을 유지한다. 스냅샷만으로 구매·강화 거래를 생성하지 않는다. 수동 제공자는 넥슨에 요청하지 않는다. [개인 키 연결](../src/components/NexonAccess.tsx)은 장부 입력 폼과 분리한다. [조회 클라이언트](../src/providers/nexonClient.ts)의 비공개 필드에 키를 두고 허용된 메이플스토리 경로에만 GET 요청을 보낸다. [장비 정보](../src/providers/nexonLookup.ts)는 필요한 필드만 추리고 [강화 이력](../src/providers/privateHistory.ts)은 한 페이지씩 처리한다. 키를 바꾸거나 연결을 끊으면 이전 요청을 취소하고 조회 캐시를 비운다.
 
+[강화 이력 변환](../src/providers/enhanceHistory.ts)은 계산에 필요한 등급과 [현재 별 수에 해당하는 이벤트 할인율](../src/providers/starforcePricing.ts)을 추린다. [1회 비용 계산](../src/domain/enhancementEstimate.ts)은 조회나 저장 없이 이력 시각과 장비 조건으로 예상액과 근거를 반환한다. [대조 화면](../src/features/entries/historyReviewData.ts)은 보유 기간을 확인한 뒤 장비별 레벨을 대입하고 사용자가 수정한 금액을 별도로 유지한다. 장비의 선택 필드 `equipmentLevel`이 없는 기존 장부도 읽을 수 있다. 임시 계산 조건은 원장에 저장하지 않고, 사용자가 승인한 예상액의 근거만 해당 거래의 설명에 남긴다.
+
 새 거래 유형을 추가할 때는 모델과 통화 제약, 원장 재생, 입력 양식, 통계, 백업 호환성, 계산 안내를 함께 확인한다. [원장 테스트](../tests/unit/ledger.test.ts)와 [저장소 테스트](../tests/unit/database.test.ts)는 실제 브라우저 데이터와 분리된다. 저장소 단위 테스트에는 `fake-indexeddb`를 사용하므로 브라우저 동작은 Playwright로 별도 검증한다.
